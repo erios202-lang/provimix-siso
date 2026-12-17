@@ -9,13 +9,59 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-512.png">
 </head>
+
 <body style="font-family:Arial; text-align:center; background:#f4f4f6; padding:50px 20px;">
 
   <img src="icon-180.png" width="150" alt="PROVIMIX SISO">
 
   <h2 style="color:#5b2c83;">PROVIMIX SISO</h2>
   <p>Sistema Integrado SISO</p>
-  <p>Entorno de desarrollo</p>
+
+  <button onclick="probarConexion()"
+    style="background:#5b2c83;color:white;border:0;padding:15px 25px;border-radius:10px;font-size:16px;">
+    Probar conexión
+  </button>
+
+  <p id="estado" role="status"></p>
+
+  <script>
+    const API = "https://script.google.com/a/macros/gprovivienda.com/s/AKfycbw33TAs6Je_3XyIRDuzQPOMvIvThC0ZFVzkYGpPdScr6J_09Qx_LlrkUcZm2OY3oZnQ-Q/exec";
+
+    async function probarConexion() {
+      const estado = document.getElementById("estado");
+
+      estado.style.color = "#5b2c83";
+      estado.textContent = "Conectando con el servidor...";
+
+      try {
+        const respuesta = await fetch(
+          API + "?vista=pruebaConexion",
+          {
+            method: "GET",
+            credentials: "include",
+            redirect: "follow"
+          }
+        );
+
+        if (!respuesta.ok) {
+          throw new Error("HTTP " + respuesta.status);
+        }
+
+        const datos = await respuesta.json();
+
+        if (datos.ok !== true) {
+          throw new Error("Respuesta no válida");
+        }
+
+        estado.style.color = "green";
+        estado.textContent = "Conexión exitosa con PROVIMIX SISO";
+
+      } catch (error) {
+        estado.style.color = "red";
+        estado.textContent = "Error de conexión: " + error.message;
+      }
+    }
+  </script>
 
 </body>
 </html>
