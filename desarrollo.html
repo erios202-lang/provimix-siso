@@ -19,7 +19,7 @@
 
   <button onclick="probarConexion()"
     style="background:#5b2c83;color:white;border:0;padding:15px 25px;border-radius:10px;font-size:16px;">
-    Probar conexión
+    Probar comunicación
   </button>
 
   <p id="estado" role="status"></p>
@@ -31,13 +31,19 @@
       const estado = document.getElementById("estado");
 
       estado.style.color = "#5b2c83";
-      estado.textContent = "Conectando...";
+      estado.textContent = "Enviando solicitud...";
 
       try {
         const respuesta = await fetch(API, {
-          method: "GET",
+          method: "POST",
           credentials: "omit",
-          redirect: "follow"
+          redirect: "follow",
+          headers: {
+            "Content-Type": "text/plain;charset=UTF-8"
+          },
+          body: JSON.stringify({
+            accion: "probarConexion"
+          })
         });
 
         if (!respuesta.ok) {
@@ -47,15 +53,15 @@
         const datos = await respuesta.json();
 
         if (datos.ok !== true) {
-          throw new Error("Respuesta no válida");
+          throw new Error(datos.mensaje || "Respuesta no válida");
         }
 
         estado.style.color = "green";
-        estado.textContent = "Conexión exitosa con PROVIMIX SISO";
+        estado.textContent = datos.mensaje;
 
       } catch (error) {
         estado.style.color = "red";
-        estado.textContent = "Error de conexión: " + error.message;
+        estado.textContent = "Error: " + error.message;
       }
     }
   </script>
