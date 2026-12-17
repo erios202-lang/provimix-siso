@@ -219,9 +219,27 @@ async function saVolverMenu(){if(saOcupado)return;if(saToken)await salirSA();saE
 function abrirSA(){saEl("sisoPrincipal").hidden=true;saEl("saPanel").hidden=false;window.scrollTo(0,0);}
 function saLimpiar(){saToken="";saEl("saClave").value="";saEl("saLogin").hidden=false;saEl("saSesion").hidden=true;saEl("saResultados").textContent="";}
 saEl("saLogin").addEventListener("submit",async e=>{e.preventDefault();if(saOcupado)return;saOcupado=true;saEstado("Verificando acceso…");try{const r=await saPeticion({accion:"saIniciarGestion",pin:saEl("saClave").value});saEl("saClave").value="";if(!r.ok||!r.token){saEstado(r.mensaje||"Acceso denegado");return;}saToken=r.token;saEl("saLogin").hidden=true;saEl("saSesion").hidden=false;saEstado("Sesión iniciada");}catch(e){saEstado("No se pudo conectar con el servidor");}finally{saOcupado=false;}});
-async function consultarSA(){if(saOcupado||!saToken)return;saOcupado=true;saEstado("Consultando…");saEl("saResultados").textContent="";try{const r=await saPeticion({accion:"consultarReportesSA",token:saToken});if(!r.ok){saLimpiar();saEstado(r.mensaje||"Consulta no autorizada");return;}saEstado(r.mensaje||"Consulta autorizada");saEl("saResultados").textContent="Consulta de prueba completada. Total: "+String(r.total??0)+". Sin registros reales.";}catch(e){saEstado("No se pudo completar la consulta");}finally{saOcupado=false;}}
+async function consultarSA(){if(saOcupado||!saToken)return;saOcupado=true;saEstado("Consultando…");saEl("saResultados").textContent="";try{const r=await saPeticion({accion:"consultarReportesSA",token:saToken});if(!r.ok){saLimpiar();saEstado(r.mensaje||"Consulta no autorizada");return;}saEstado(r.mensaje||"Consulta autorizada");saMostrarReportes(Array.isArray(r.reportes)?r.reportes:[]);}catch(e){saEstado("No se pudo completar la consulta");}finally{saOcupado=false;}}
 async function salirSA(){if(saOcupado)return false;saOcupado=true;const token=saToken;saLimpiar();try{if(token){const r=await saPeticion({accion:"saCerrarGestion",token});if(!r.ok)throw new Error();}saEstado("Sesión cerrada");}catch(e){saEstado("Acceso local cerrado; no se confirmó el cierre en el servidor");}finally{saOcupado=false;}return true;}
 async function volverSA(){if(saOcupado)return;await saVolverMenu();saEl("saPanel").hidden=true;saEl("sisoPrincipal").hidden=false;saEstado("");window.scrollTo(0,0);}
+
+function saMostrarReportes(reportes){
+ const root=saEl("saResultados");root.replaceChildren();
+ const crear=(tag,text,parent=root)=>{const e=document.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
+ crear("h3","Gestión SISO");crear("p","Consulta de desarrollo · Total: "+reportes.length);
+ const filtro=crear("select","");filtro.setAttribute("aria-label","Filtrar por estado");
+ for(const v of ["Activos","Todos","Pendiente","En proceso","Cerrado","Eficaz"]){const o=crear("option",v,filtro);o.value=v;}
+ const lista=crear("div","");
+ function pintar(){lista.replaceChildren();const activos=reportes.filter(r=>{const e=String(r.estado||"").trim().toLowerCase();return filtro.value==="Todos"||(filtro.value==="Activos"?/pendiente|proceso/.test(e):e===filtro.value.toLowerCase());});
+ if(!activos.length){crear("h3","Sin reportes para mostrar",lista);crear("p","La consulta de prueba no contiene registros reales.",lista);}
+ for(const r of activos){const card=crear("button",String(r.id||"")+" · "+String(r.estado||"Pendiente")+" · "+String(r.prioridad||"Sin evaluar")+" — "+String(r.planta||"")+" — "+String(r.descripcion||""),lista);card.type="button";card.style.cssText="display:block;width:100%;text-align:left;margin:12px 0;padding:16px;white-space:normal";card.onclick=()=>detalle(r);}}
+ function detalle(r){lista.replaceChildren();const b=crear("button","← Volver a reportes",lista);b.type="button";b.onclick=pintar;
+ for(const [k,label] of Object.entries({id:"Reporte",fecha:"Fecha",planta:"Ubicación",trabajador:"Reportado por",area:"Área",tipo:"Tipo",descripcion:"Descripción",consecuencia:"Consecuencia",solucion:"Solución propuesta",riesgo:"Riesgo",prioridad:"Prioridad",accion:"Acción correctiva",responsable:"Responsable",correos:"Correos",fechaCompromiso:"Fecha de compromiso",estado:"Estado",fechaCierre:"Fecha de cierre",observaciones:"Observaciones"})){crear("p",label+": "+String(r[k]||"No indicado"),lista);}
+ try{const u=new URL(r.evidencia);if(u.protocol==="https:"){const a=crear("a","Ver evidencia",lista);a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";}}catch(e){}
+ crear("p","Edición y guardado pendientes de habilitación segura.",lista);}
+ filtro.onchange=pintar;pintar();
+}
+
 </script>
 </body>
 </html>
