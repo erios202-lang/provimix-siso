@@ -52,6 +52,23 @@
     [hidden] {
       display: none !important;
     }
+
+    #resultado {
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 20px;
+      max-width: 420px;
+      margin: 20px auto;
+      text-align: left;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .entorno {
+      font-size: 13px;
+      color: #777;
+    }
   </style>
 </head>
 
@@ -61,8 +78,10 @@
 
   <h2>PROVIMIX SISO</h2>
   <p>Sistema Integrado SISO</p>
+  <p class="entorno">Entorno de desarrollo V1.3</p>
 
   <form id="formulario">
+
     <input
       id="clave"
       type="password"
@@ -75,6 +94,7 @@
     <button type="submit">
       Iniciar sesión
     </button>
+
   </form>
 
   <div id="panelSesion" hidden>
@@ -89,9 +109,17 @@
       Cerrar sesión
     </button>
 
+    <br><br>
+
+    <button onclick="consultarReportesSA()">
+      Consultar Seguridad en Acción
+    </button>
+
   </div>
 
   <p id="estado" role="status"></p>
+
+  <div id="resultado" hidden></div>
 
   <script>
 
@@ -113,7 +141,13 @@
 
     function limpiarSesion() {
       token = "";
+
       document.getElementById("vencimiento").textContent = "";
+
+      const resultado = document.getElementById("resultado");
+      resultado.textContent = "";
+      resultado.hidden = true;
+
       mostrarSesion(false);
     }
 
@@ -247,6 +281,53 @@
           "No se pudo confirmar el cierre de sesión",
           false
         );
+
+      } finally {
+
+        bloquearBotones(false);
+      }
+    }
+
+    async function consultarReportesSA() {
+
+      if (ocupado || !token) return;
+
+      bloquearBotones(true);
+
+      const resultado = document.getElementById("resultado");
+
+      resultado.hidden = true;
+      resultado.textContent = "";
+
+      mostrarEstado("Consultando módulo...", true);
+
+      try {
+
+        const datos = await solicitar({
+          accion: "consultarReportesSA",
+          token: token
+        });
+
+        mostrarEstado(datos.mensaje, datos.ok);
+
+        if (datos.ok) {
+
+          resultado.textContent =
+            "Módulo: " + datos.modulo + "\n\n" +
+            "Entorno: " + datos.entorno + "\n\n" +
+            "Total de reportes: " + datos.total + "\n\n" +
+            "Comunicación con el módulo exitosa.";
+
+          resultado.hidden = false;
+
+        } else {
+
+          limpiarSesion();
+        }
+
+      } catch (error) {
+
+        mostrarEstado("Error: " + error.message, false);
 
       } finally {
 
