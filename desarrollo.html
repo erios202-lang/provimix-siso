@@ -17,53 +17,75 @@
   <h2 style="color:#5b2c83;">PROVIMIX SISO</h2>
   <p>Sistema Integrado SISO</p>
 
-  <button onclick="probarConexion()"
-    style="background:#5b2c83;color:white;border:0;padding:15px 25px;border-radius:10px;font-size:16px;">
-    Probar comunicación
-  </button>
+  <form id="formulario">
+    <input
+      id="clave"
+      type="password"
+      placeholder="Ingrese su clave"
+      autocomplete="off"
+      required
+      style="padding:14px;border:1px solid #ccc;border-radius:10px;font-size:16px;width:220px;max-width:90%;">
+
+    <br><br>
+
+    <button id="boton" type="submit"
+      style="background:#5b2c83;color:white;border:0;padding:15px 25px;border-radius:10px;font-size:16px;">
+      Verificar acceso
+    </button>
+  </form>
 
   <p id="estado" role="status"></p>
 
   <script>
     const API = "https://script.google.com/macros/s/AKfycbwlrF3zlBUVpJQLjjeBIR2cxSbYYh29lhdsqSdB5-4B5yzwhk18SO93Q_BETdQtD4pv/exec";
 
-    async function probarConexion() {
-      const estado = document.getElementById("estado");
+    document.getElementById("formulario")
+      .addEventListener("submit", async function(evento) {
 
-      estado.style.color = "#5b2c83";
-      estado.textContent = "Enviando solicitud...";
+        evento.preventDefault();
 
-      try {
-        const respuesta = await fetch(API, {
-          method: "POST",
-          credentials: "omit",
-          redirect: "follow",
-          headers: {
-            "Content-Type": "text/plain;charset=UTF-8"
-          },
-          body: JSON.stringify({
-            accion: "probarConexion"
-          })
-        });
+        const campo = document.getElementById("clave");
+        const estado = document.getElementById("estado");
+        const boton = document.getElementById("boton");
 
-        if (!respuesta.ok) {
-          throw new Error("HTTP " + respuesta.status);
+        const clave = campo.value;
+        campo.value = "";
+
+        boton.disabled = true;
+        estado.style.color = "#5b2c83";
+        estado.textContent = "Verificando acceso...";
+
+        try {
+          const respuesta = await fetch(API, {
+            method: "POST",
+            credentials: "omit",
+            redirect: "follow",
+            headers: {
+              "Content-Type": "text/plain;charset=UTF-8"
+            },
+            body: JSON.stringify({
+              accion: "probarConexion",
+              clave: clave
+            })
+          });
+
+          if (!respuesta.ok) {
+            throw new Error("HTTP " + respuesta.status);
+          }
+
+          const datos = await respuesta.json();
+
+          estado.style.color = datos.ok ? "green" : "red";
+          estado.textContent = datos.mensaje;
+
+        } catch (error) {
+          estado.style.color = "red";
+          estado.textContent = "Error: " + error.message;
+
+        } finally {
+          boton.disabled = false;
         }
-
-        const datos = await respuesta.json();
-
-        if (datos.ok !== true) {
-          throw new Error(datos.mensaje || "Respuesta no válida");
-        }
-
-        estado.style.color = "green";
-        estado.textContent = datos.mensaje;
-
-      } catch (error) {
-        estado.style.color = "red";
-        estado.textContent = "Error: " + error.message;
-      }
-    }
+      });
   </script>
 
 </body>
