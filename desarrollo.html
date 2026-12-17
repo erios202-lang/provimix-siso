@@ -5,16 +5,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#5b2c83">
+
   <title>PROVIMIX SISO</title>
+
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-512.png">
 
   <style>
+
     body {
       font-family: Arial, sans-serif;
       text-align: center;
       background: #f4f4f6;
-      padding: 50px 20px;
+      padding: 35px 20px;
     }
 
     h2 {
@@ -45,130 +48,215 @@
       opacity: 0.5;
     }
 
-    .salir {
+    .secundario {
       background: #555;
     }
 
-    [hidden] {
-      display: none !important;
-    }
-
-    #resultado {
+    .panel {
       background: white;
       border: 1px solid #ddd;
-      border-radius: 12px;
+      border-radius: 15px;
       padding: 20px;
       max-width: 420px;
       margin: 20px auto;
-      text-align: left;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
     }
 
     .entorno {
       font-size: 13px;
       color: #777;
     }
+
+    #resultado {
+      white-space: pre-wrap;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
   </style>
+
 </head>
 
 <body>
 
-  <img src="icon-180.png" width="150" alt="PROVIMIX SISO">
+  <img src="icon-180.png" width="140" alt="PROVIMIX SISO">
 
   <h2>PROVIMIX SISO</h2>
+
   <p>Sistema Integrado SISO</p>
-  <p class="entorno">Entorno de desarrollo V1.3</p>
 
-  <form id="formulario">
+  <p class="entorno">
+    Entorno de desarrollo V1.4
+  </p>
 
-    <input
-      id="clave"
-      type="password"
-      placeholder="Ingrese su clave"
-      autocomplete="off"
-      required>
+  <div id="inicio" class="panel">
+
+    <h3>¡Bienvenidos!</h3>
+
+    <p>Acceso libre al sistema</p>
+
+    <button onclick="probarConexion()">
+      Verificar conexión
+    </button>
+
+    <button onclick="abrirSeguridad()">
+      Seguridad en Acción
+    </button>
+
+  </div>
+
+  <div id="seguridad" class="panel" hidden>
+
+    <h3>Seguridad en Acción</h3>
+
+    <button onclick="abrirRegistro()">
+      Registrar observación
+    </button>
+
+    <button onclick="abrirGestion()">
+      Gestión de reportes
+    </button>
 
     <br><br>
 
-    <button type="submit">
-      Iniciar sesión
+    <button class="secundario" onclick="mostrarVista('inicio')">
+      Volver al inicio
     </button>
 
-  </form>
+  </div>
 
-  <div id="panelSesion" hidden>
+  <div id="registro" class="panel" hidden>
+
+    <h3>Registrar observación</h3>
+
+    <p>Acceso libre, sin contraseña.</p>
+
+    <p class="entorno">
+      Formulario pendiente de integración.
+    </p>
+
+    <button class="secundario" onclick="mostrarVista('seguridad')">
+      Volver
+    </button>
+
+  </div>
+
+  <div id="accesoGestion" class="panel" hidden>
+
+    <h3>Gestión de Seguridad en Acción</h3>
+
+    <p>Ingrese su PIN de gestión.</p>
+
+    <form id="formularioPIN">
+
+      <input
+        id="pin"
+        type="password"
+        placeholder="PIN de gestión"
+        autocomplete="off"
+        required>
+
+      <br><br>
+
+      <button type="submit">
+        Acceder
+      </button>
+
+    </form>
+
+    <button class="secundario" onclick="mostrarVista('seguridad')">
+      Cancelar
+    </button>
+
+  </div>
+
+  <div id="gestion" class="panel" hidden>
+
+    <h3>Gestión de reportes</h3>
 
     <p id="vencimiento"></p>
 
-    <button onclick="validarSesion()">
+    <button onclick="consultarReportes()">
+      Consultar reportes
+    </button>
+
+    <button onclick="validarGestion()">
       Verificar sesión
     </button>
 
-    <button class="salir" onclick="cerrarSesion()">
-      Cerrar sesión
+    <button class="secundario" onclick="cerrarGestion()">
+      Cerrar gestión
     </button>
 
-    <br><br>
-
-    <button onclick="consultarReportesSA()">
-      Consultar Seguridad en Acción
-    </button>
+    <div id="resultado" class="panel" hidden></div>
 
   </div>
 
   <p id="estado" role="status"></p>
 
-  <div id="resultado" hidden></div>
-
   <script>
 
-    const API = "https://script.google.com/macros/s/AKfycbwlrF3zlBUVpJQLjjeBIR2cxSbYYh29lhdsqSdB5-4B5yzwhk18SO93Q_BETdQtD4pv/exec";
+    const API =
+      "https://script.google.com/macros/s/AKfycbwlrF3zlBUVpJQLjjeBIR2cxSbYYh29lhdsqSdB5-4B5yzwhk18SO93Q_BETdQtD4pv/exec";
 
-    let token = "";
+    const vistas = [
+      "inicio",
+      "seguridad",
+      "registro",
+      "accesoGestion",
+      "gestion"
+    ];
+
+    let tokenGestion = "";
     let ocupado = false;
 
+    function mostrarVista(vista) {
+
+      vistas.forEach(id => {
+        document.getElementById(id).hidden = id !== vista;
+      });
+
+      document.getElementById("estado").textContent = "";
+
+    }
+
     function mostrarEstado(mensaje, correcto) {
+
       const estado = document.getElementById("estado");
+
       estado.style.color = correcto ? "green" : "red";
-      estado.textContent = mensaje;
-    }
 
-    function mostrarSesion(activa) {
-      document.getElementById("formulario").hidden = activa;
-      document.getElementById("panelSesion").hidden = !activa;
-    }
+      estado.textContent = mensaje || "";
 
-    function limpiarSesion() {
-      token = "";
-
-      document.getElementById("vencimiento").textContent = "";
-
-      const resultado = document.getElementById("resultado");
-      resultado.textContent = "";
-      resultado.hidden = true;
-
-      mostrarSesion(false);
     }
 
     function bloquearBotones(valor) {
+
       ocupado = valor;
 
       document.querySelectorAll("button").forEach(
         boton => boton.disabled = valor
       );
+
     }
 
     async function solicitar(datos) {
 
       const respuesta = await fetch(API, {
+
         method: "POST",
         credentials: "omit",
         redirect: "follow",
+
         headers: {
           "Content-Type": "text/plain;charset=UTF-8"
         },
+
         body: JSON.stringify(datos)
+
       });
 
       if (!respuesta.ok) {
@@ -176,17 +264,78 @@
       }
 
       return await respuesta.json();
+
     }
 
-    document.getElementById("formulario")
+    async function probarConexion() {
+
+      if (ocupado) return;
+
+      bloquearBotones(true);
+
+      try {
+
+        const datos = await solicitar({
+          accion: "probarConexion"
+        });
+
+        mostrarEstado(datos.mensaje, datos.ok);
+
+      } catch (error) {
+
+        mostrarEstado("Error: " + error.message, false);
+
+      } finally {
+
+        bloquearBotones(false);
+
+      }
+
+    }
+
+    function abrirSeguridad() {
+
+      mostrarVista("seguridad");
+
+    }
+
+    function abrirRegistro() {
+
+      mostrarVista("registro");
+
+    }
+
+    function abrirGestion() {
+
+      mostrarVista("accesoGestion");
+
+      document.getElementById("pin").value = "";
+
+    }
+
+    function limpiarGestion() {
+
+      tokenGestion = "";
+
+      document.getElementById("vencimiento").textContent = "";
+
+      const resultado = document.getElementById("resultado");
+
+      resultado.textContent = "";
+      resultado.hidden = true;
+
+    }
+
+    document.getElementById("formularioPIN")
       .addEventListener("submit", async function(evento) {
 
         evento.preventDefault();
 
         if (ocupado) return;
 
-        const campo = document.getElementById("clave");
-        const clave = campo.value;
+        const campo = document.getElementById("pin");
+
+        const pin = campo.value;
 
         campo.value = "";
 
@@ -195,26 +344,31 @@
         try {
 
           const datos = await solicitar({
-            accion: "iniciarSesion",
-            clave: clave
+
+            accion: "saIniciarGestion",
+            pin: pin
+
           });
 
           if (datos.ok && datos.token) {
 
-            token = datos.token;
+            tokenGestion = datos.token;
 
-            mostrarSesion(true);
+            mostrarVista("gestion");
 
             document.getElementById("vencimiento")
               .textContent = "Sesión válida hasta: " +
-                new Date(datos.vencimiento).toLocaleTimeString();
+                new Date(datos.vencimiento)
+                  .toLocaleTimeString();
 
-            mostrarEstado("Autenticación exitosa", true);
+            mostrarEstado(datos.mensaje, true);
 
           } else {
 
-            limpiarSesion();
+            limpiarGestion();
+
             mostrarEstado(datos.mensaje, false);
+
           }
 
         } catch (error) {
@@ -224,27 +378,38 @@
         } finally {
 
           bloquearBotones(false);
+
         }
+
       });
 
-    async function validarSesion() {
+    async function validarGestion() {
 
-      if (ocupado || !token) return;
+      if (ocupado || !tokenGestion) return;
 
       bloquearBotones(true);
 
       try {
 
         const datos = await solicitar({
-          accion: "validarSesion",
-          token: token
+
+          accion: "saValidarGestion",
+          token: tokenGestion
+
         });
 
-        mostrarEstado(datos.mensaje, datos.ok);
-
         if (!datos.ok) {
-          limpiarSesion();
+
+          limpiarGestion();
+
+          mostrarVista("accesoGestion");
+
         }
+
+        mostrarEstado(
+          datos.mensaje || "Sesión de gestión activa",
+          datos.ok
+        );
 
       } catch (error) {
 
@@ -253,24 +418,88 @@
       } finally {
 
         bloquearBotones(false);
+
       }
+
     }
 
-    async function cerrarSesion() {
+    async function consultarReportes() {
 
-      if (ocupado || !token) return;
+      if (ocupado || !tokenGestion) return;
+
+      bloquearBotones(true);
+
+      const resultado = document.getElementById("resultado");
+
+      resultado.hidden = true;
+      resultado.textContent = "";
+
+      try {
+
+        const datos = await solicitar({
+
+          accion: "consultarReportesSA",
+          token: tokenGestion
+
+        });
+
+        if (datos.ok) {
+
+          resultado.textContent =
+
+            "Módulo: " + datos.modulo + "\n\n" +
+
+            "Entorno: " + datos.entorno + "\n\n" +
+
+            "Total de reportes: " + datos.total + "\n\n" +
+
+            "Consulta autorizada correctamente.";
+
+          resultado.hidden = false;
+
+        } else {
+
+          limpiarGestion();
+
+          mostrarVista("accesoGestion");
+
+        }
+
+        mostrarEstado(datos.mensaje, datos.ok);
+
+      } catch (error) {
+
+        mostrarEstado("Error: " + error.message, false);
+
+      } finally {
+
+        bloquearBotones(false);
+
+      }
+
+    }
+
+    async function cerrarGestion() {
+
+      if (ocupado || !tokenGestion) return;
 
       bloquearBotones(true);
 
       try {
 
         const datos = await solicitar({
-          accion: "cerrarSesion",
-          token: token
+
+          accion: "saCerrarGestion",
+          token: tokenGestion
+
         });
 
         if (datos.ok) {
-          limpiarSesion();
+
+          limpiarGestion();
+
+          mostrarVista("seguridad");
+
         }
 
         mostrarEstado(datos.mensaje, datos.ok);
@@ -285,54 +514,9 @@
       } finally {
 
         bloquearBotones(false);
+
       }
-    }
 
-    async function consultarReportesSA() {
-
-      if (ocupado || !token) return;
-
-      bloquearBotones(true);
-
-      const resultado = document.getElementById("resultado");
-
-      resultado.hidden = true;
-      resultado.textContent = "";
-
-      mostrarEstado("Consultando módulo...", true);
-
-      try {
-
-        const datos = await solicitar({
-          accion: "consultarReportesSA",
-          token: token
-        });
-
-        mostrarEstado(datos.mensaje, datos.ok);
-
-        if (datos.ok) {
-
-          resultado.textContent =
-            "Módulo: " + datos.modulo + "\n\n" +
-            "Entorno: " + datos.entorno + "\n\n" +
-            "Total de reportes: " + datos.total + "\n\n" +
-            "Comunicación con el módulo exitosa.";
-
-          resultado.hidden = false;
-
-        } else {
-
-          limpiarSesion();
-        }
-
-      } catch (error) {
-
-        mostrarEstado("Error: " + error.message, false);
-
-      } finally {
-
-        bloquearBotones(false);
-      }
     }
 
   </script>
