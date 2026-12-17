@@ -8,13 +8,58 @@
   <title>PROVIMIX SISO</title>
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-512.png">
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #f4f4f6;
+      padding: 50px 20px;
+    }
+
+    h2 {
+      color: #5b2c83;
+    }
+
+    input {
+      padding: 14px;
+      border: 1px solid #ccc;
+      border-radius: 10px;
+      font-size: 16px;
+      width: 220px;
+      max-width: 90%;
+    }
+
+    button {
+      background: #5b2c83;
+      color: white;
+      border: 0;
+      padding: 15px 25px;
+      border-radius: 10px;
+      font-size: 16px;
+      margin: 5px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+    }
+
+    .salir {
+      background: #555;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
 </head>
 
-<body style="font-family:Arial;text-align:center;background:#f4f4f6;padding:50px 20px;">
+<body>
 
   <img src="icon-180.png" width="150" alt="PROVIMIX SISO">
 
-  <h2 style="color:#5b2c83;">PROVIMIX SISO</h2>
+  <h2>PROVIMIX SISO</h2>
   <p>Sistema Integrado SISO</p>
 
   <form id="formulario">
@@ -23,69 +68,192 @@
       type="password"
       placeholder="Ingrese su clave"
       autocomplete="off"
-      required
-      style="padding:14px;border:1px solid #ccc;border-radius:10px;font-size:16px;width:220px;max-width:90%;">
+      required>
 
     <br><br>
 
-    <button id="boton" type="submit"
-      style="background:#5b2c83;color:white;border:0;padding:15px 25px;border-radius:10px;font-size:16px;">
-      Verificar acceso
+    <button type="submit">
+      Iniciar sesión
     </button>
   </form>
+
+  <div id="panelSesion" hidden>
+
+    <p id="vencimiento"></p>
+
+    <button onclick="validarSesion()">
+      Verificar sesión
+    </button>
+
+    <button class="salir" onclick="cerrarSesion()">
+      Cerrar sesión
+    </button>
+
+  </div>
 
   <p id="estado" role="status"></p>
 
   <script>
+
     const API = "https://script.google.com/macros/s/AKfycbwlrF3zlBUVpJQLjjeBIR2cxSbYYh29lhdsqSdB5-4B5yzwhk18SO93Q_BETdQtD4pv/exec";
+
+    let token = "";
+    let ocupado = false;
+
+    function mostrarEstado(mensaje, correcto) {
+      const estado = document.getElementById("estado");
+      estado.style.color = correcto ? "green" : "red";
+      estado.textContent = mensaje;
+    }
+
+    function mostrarSesion(activa) {
+      document.getElementById("formulario").hidden = activa;
+      document.getElementById("panelSesion").hidden = !activa;
+    }
+
+    function limpiarSesion() {
+      token = "";
+      document.getElementById("vencimiento").textContent = "";
+      mostrarSesion(false);
+    }
+
+    function bloquearBotones(valor) {
+      ocupado = valor;
+
+      document.querySelectorAll("button").forEach(
+        boton => boton.disabled = valor
+      );
+    }
+
+    async function solicitar(datos) {
+
+      const respuesta = await fetch(API, {
+        method: "POST",
+        credentials: "omit",
+        redirect: "follow",
+        headers: {
+          "Content-Type": "text/plain;charset=UTF-8"
+        },
+        body: JSON.stringify(datos)
+      });
+
+      if (!respuesta.ok) {
+        throw new Error("HTTP " + respuesta.status);
+      }
+
+      return await respuesta.json();
+    }
 
     document.getElementById("formulario")
       .addEventListener("submit", async function(evento) {
 
         evento.preventDefault();
 
-        const campo = document.getElementById("clave");
-        const estado = document.getElementById("estado");
-        const boton = document.getElementById("boton");
+        if (ocupado) return;
 
+        const campo = document.getElementById("clave");
         const clave = campo.value;
+
         campo.value = "";
 
-        boton.disabled = true;
-        estado.style.color = "#5b2c83";
-        estado.textContent = "Verificando acceso...";
+        bloquearBotones(true);
 
         try {
-          const respuesta = await fetch(API, {
-            method: "POST",
-            credentials: "omit",
-            redirect: "follow",
-            headers: {
-              "Content-Type": "text/plain;charset=UTF-8"
-            },
-            body: JSON.stringify({
-              accion: "probarConexion",
-              clave: clave
-            })
+
+          const datos = await solicitar({
+            accion: "iniciarSesion",
+            clave: clave
           });
 
-          if (!respuesta.ok) {
-            throw new Error("HTTP " + respuesta.status);
+          if (datos.ok && datos.token) {
+
+            token = datos.token;
+
+            mostrarSesion(true);
+
+            document.getElementById("vencimiento")
+              .textContent = "Sesión válida hasta: " +
+                new Date(datos.vencimiento).toLocaleTimeString();
+
+            mostrarEstado("Autenticación exitosa", true);
+
+          } else {
+
+            limpiarSesion();
+            mostrarEstado(datos.mensaje, false);
           }
 
-          const datos = await respuesta.json();
-
-          estado.style.color = datos.ok ? "green" : "red";
-          estado.textContent = datos.mensaje;
-
         } catch (error) {
-          estado.style.color = "red";
-          estado.textContent = "Error: " + error.message;
+
+          mostrarEstado("Error: " + error.message, false);
 
         } finally {
-          boton.disabled = false;
+
+          bloquearBotones(false);
         }
       });
+
+    async function validarSesion() {
+
+      if (ocupado || !token) return;
+
+      bloquearBotones(true);
+
+      try {
+
+        const datos = await solicitar({
+          accion: "validarSesion",
+          token: token
+        });
+
+        mostrarEstado(datos.mensaje, datos.ok);
+
+        if (!datos.ok) {
+          limpiarSesion();
+        }
+
+      } catch (error) {
+
+        mostrarEstado("Error: " + error.message, false);
+
+      } finally {
+
+        bloquearBotones(false);
+      }
+    }
+
+    async function cerrarSesion() {
+
+      if (ocupado || !token) return;
+
+      bloquearBotones(true);
+
+      try {
+
+        const datos = await solicitar({
+          accion: "cerrarSesion",
+          token: token
+        });
+
+        if (datos.ok) {
+          limpiarSesion();
+        }
+
+        mostrarEstado(datos.mensaje, datos.ok);
+
+      } catch (error) {
+
+        mostrarEstado(
+          "No se pudo confirmar el cierre de sesión",
+          false
+        );
+
+      } finally {
+
+        bloquearBotones(false);
+      }
+    }
+
   </script>
 
 </body>
