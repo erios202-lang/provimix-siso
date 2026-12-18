@@ -210,7 +210,14 @@ const saAPI = "https://script.google.com/macros/s/AKfycbwlrF3zlBUVpJQLjjeBIR2cxS
 let saToken = "", saOcupado = false;
 const saEl = id => document.getElementById(id);
 function saEstado(m){saEl("saEstado").textContent=m;}
-async function saPeticion(datos){const r=await fetch(saAPI,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},credentials:"omit",redirect:"follow",body:JSON.stringify(datos)});if(!r.ok)throw new Error("Error de conexión");return r.json();}
+async function saPeticion(datos){
+ const control=new AbortController(), limite=setTimeout(()=>control.abort(),25000);
+ try{
+  const r=await fetch(saAPI,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},credentials:"omit",redirect:"follow",body:JSON.stringify(datos),signal:control.signal});
+  if(!r.ok)throw new Error("Error de conexión");
+  return await r.json();
+ }finally{clearTimeout(limite);}
+}
 function saRegistro(){saEl("saMenu").hidden=true;saEl("saRegistro").hidden=false;saEl("saRegresar").hidden=false;}
 function saGestion(){saEl("saMenu").hidden=true;saEl("saLogin").hidden=false;saEl("saRegresar").hidden=false;}
 async function saVolverMenu(){if(saOcupado)return;if(saToken)await salirSA();saEl("saLogin").hidden=true;saEl("saSesion").hidden=true;saEl("saRegistro").hidden=true;saEl("saRegresar").hidden=true;saEl("saMenu").hidden=false;saEl("saClave").value="";saEstado("");}
@@ -221,23 +228,96 @@ async function consultarSA(){if(saOcupado||!saToken)return;saOcupado=true;saEsta
 async function salirSA(){if(saOcupado)return false;saOcupado=true;const token=saToken;saLimpiar();try{if(token){const r=await saPeticion({accion:"saCerrarGestion",token});if(!r.ok)throw new Error();}saEstado("Sesión cerrada");}catch(e){saEstado("Acceso local cerrado; no se confirmó el cierre en el servidor");}finally{saOcupado=false;}return true;}
 async function volverSA(){if(saOcupado)return;await saVolverMenu();saEl("saPanel").hidden=true;saEl("sisoPrincipal").hidden=false;saEstado("");window.scrollTo(0,0);}
 
-function saMostrarReportes(reportes){
+function saMostrarReportes(reportes, opciones={}){
  const root=saEl("saResultados");root.replaceChildren();
  const crear=(tag,text,parent=root)=>{const e=document.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
- crear("h3","Gestión SISO");crear("p","Conectado a Google Sheets · Total: "+reportes.length);
+ crear("h3","Gestión SISO");
+ crear("p","Conectado a Google Sheets · Total: "+reportes.length);
  const filtro=crear("select","");filtro.setAttribute("aria-label","Filtrar por estado");
  for(const v of ["Activos","Todos","Pendiente","En proceso","Cerrado","Eficaz"]){const o=crear("option",v,filtro);o.value=v;}
+ if(opciones.filtro)filtro.value=opciones.filtro;
  const lista=crear("div","");
- function pintar(){lista.replaceChildren();const activos=reportes.filter(r=>{const e=String(r.estado||"").trim().toLowerCase();return filtro.value==="Todos"||(filtro.value==="Activos"?/pendiente|proceso/.test(e):e===filtro.value.toLowerCase());});
- if(!activos.length){crear("h3","Sin reportes para mostrar",lista);crear("p","No hay reportes en esta categoría.",lista);}
- for(const r of activos){const card=crear("button",String(r.id||"")+" · "+String(r.estado||"Pendiente")+" · "+String(r.prioridad||"Sin evaluar")+" — "+String(r.planta||"")+" — "+String(r.descripcion||""),lista);card.type="button";card.style.cssText="display:block;width:100%;text-align:left;margin:12px 0;padding:16px;white-space:normal";card.onclick=()=>detalle(r);}}
- function detalle(r){lista.replaceChildren();const b=crear("button","← Volver a reportes",lista);b.type="button";b.onclick=pintar;
- for(const [k,label] of Object.entries({id:"Reporte",fecha:"Fecha",planta:"Ubicación",trabajador:"Reportado por",area:"Área",tipo:"Tipo",descripcion:"Descripción",consecuencia:"Consecuencia",solucion:"Solución propuesta",riesgo:"Riesgo",prioridad:"Prioridad",accion:"Acción correctiva",responsable:"Responsable",correos:"Correos",fechaCompromiso:"Fecha de compromiso",estado:"Estado",fechaCierre:"Fecha de cierre",observaciones:"Observaciones"})){crear("p",label+": "+String(r[k]||"No indicado"),lista);}
- try{const u=new URL(r.evidencia);if(u.protocol==="https:"){const a=crear("a","Ver evidencia",lista);a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";}}catch(e){}
- crear("p","Edición y guardado pendientes de habilitación segura.",lista);}
- filtro.onchange=pintar;pintar();
+ const etiquetas={id:"Reporte",fecha:"Fecha",planta:"Ubicación",trabajador:"Reportado por",area:"Área",tipo:"Tipo",descripcion:"Descripción",consecuencia:"Consecuencia",solucion:"Solución propuesta",riesgo:"Riesgo",prioridad:"Prioridad",accion:"Acción correctiva",responsable:"Responsable",correos:"Correos",fechaCompromiso:"Fecha de compromiso",estado:"Estado",fechaCierre:"Fecha de cierre",observaciones:"Observaciones"};
+ function pintar(){
+  lista.replaceChildren();
+  const activos=reportes.filter(r=>{const e=String(r.estado||"").trim().toLowerCase();return filtro.value==="Todos"||(filtro.value==="Activos"?/pendiente|proceso/.test(e):e===filtro.value.toLowerCase());});
+  if(!activos.length){crear("h3","Sin reportes para mostrar",lista);crear("p","No hay reportes en esta categoría.",lista);}
+  for(const r of activos){
+   const card=crear("button",String(r.id||"")+" · "+String(r.estado||"Pendiente")+" · "+String(r.prioridad||"Sin evaluar")+" — "+String(r.planta||"")+" — "+String(r.descripcion||""),lista);
+   card.type="button";card.style.cssText="display:block;width:100%;text-align:left;margin:12px 0;padding:16px;white-space:normal";card.onclick=()=>detalle(r);
+  }
+ }
+ function detalle(r){
+  lista.replaceChildren();
+  const b=crear("button","← Volver a reportes",lista);b.type="button";b.onclick=pintar;
+  if(r.editable===true && r.version){
+   const editar=crear("button","Editar gestión",lista);editar.type="button";editar.style.margin="12px 0";editar.onclick=()=>formulario(r);
+  }
+  for(const [k,label] of Object.entries(etiquetas)){
+   const p=crear("p","",lista);p.style.whiteSpace="pre-wrap";crear("strong",label+": ",p);p.appendChild(document.createTextNode(String(r[k]||"No indicado")));
+  }
+  try{const u=new URL(r.evidencia);if(u.protocol==="https:"){const a=crear("a","Ver evidencia",lista);a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";}}catch(e){}
+  if(!r.editable)crear("p",r.motivoEdicion||"Edición no habilitada en el servidor.",lista);
+ }
+ function formulario(r){
+  lista.replaceChildren();
+  const volver=crear("button","← Volver al detalle",lista);volver.type="button";volver.onclick=()=>{if(!saOcupado)detalle(r);};
+  crear("h3","Editar gestión · "+r.id,lista);
+  crear("p","Estado actual: "+(r.estado||"No indicado")+". El estado y las notificaciones no se modifican.",lista);
+  const form=crear("form","",lista);form.noValidate=false;
+  const campos={};
+  const valores={prioridad:String(r.prioridad||""),accion:String(r.accion||""),responsable:String(r.responsable||""),fechaCompromisoISO:String(r.fechaCompromisoISO||""),correos:String(r.correos||""),observaciones:String(r.observaciones||"")};
+  const cfg=[
+   ["prioridad","Prioridad","select"],["accion","Acción correctiva","textarea"],["responsable","Responsables","text"],
+   ["fechaCompromisoISO","Fecha de compromiso","date"],["correos","Correos de responsables","textarea"],["observaciones","Observaciones de gestión","textarea"]
+  ];
+  for(const [k,label,tipo] of cfg){
+   const l=crear("label",label,form);l.htmlFor="saEditar_"+k;l.style.display="block";l.style.marginTop="14px";
+   const e=crear(tipo==="select"?"select":tipo==="textarea"?"textarea":"input","",form);e.id="saEditar_"+k;e.style.width="100%";e.style.boxSizing="border-box";
+   if(tipo==="select"){
+    for(const v of ["","Baja","Media","Alta","Crítica"]){const o=crear("option",v||"Seleccionar",e);o.value=v;}
+    if(valores[k] && !["Baja","Media","Alta","Crítica"].includes(valores[k])){const o=crear("option",valores[k],e);o.value=valores[k];}
+   }else if(tipo==="textarea"){e.rows=k==="accion"?5:3;e.maxLength=k==="accion"||k==="observaciones"?10000:1000;}
+   else{e.type=tipo;if(tipo==="text")e.maxLength=1000;}
+   e.value=valores[k];campos[k]=e;
+  }
+  const estado=crear("p","",form);estado.setAttribute("role","status");estado.setAttribute("aria-live","polite");estado.style.marginTop="12px";
+  const guardar=crear("button","Guardar cambios",form);guardar.type="submit";guardar.style.marginTop="12px";
+  const cancelar=crear("button","Cancelar",form);cancelar.type="button";cancelar.onclick=()=>{if(!saOcupado)detalle(r);};
+  form.addEventListener("submit",async e=>{
+   e.preventDefault();if(saOcupado)return;
+   const cambios={};
+   for(const k of Object.keys(campos)){const v=campos[k].value.trim();if(v!==valores[k].trim())cambios[k]=v;}
+   if(!Object.keys(cambios).length){estado.textContent="No hay cambios para guardar.";return;}
+   if("prioridad" in cambios&&!["Baja","Media","Alta","Crítica"].includes(cambios.prioridad)){estado.textContent="Selecciona una prioridad válida.";return;}
+   if(("accion" in cambios&&!cambios.accion)||("responsable" in cambios&&!cambios.responsable)||("fechaCompromisoISO" in cambios&&!cambios.fechaCompromisoISO)){estado.textContent="Completa la acción, responsable o fecha que estás modificando.";return;}
+   const anterior=filtro.value;
+   let guardado=false, bloqueado=false;
+   saOcupado=true;guardar.disabled=true;cancelar.disabled=true;volver.disabled=true;filtro.disabled=true;Object.values(campos).forEach(c=>c.disabled=true);
+   estado.textContent="Guardando cambios…";
+   try{
+    const res=await saPeticion({accion:"guardarGestionSA",token:saToken,id:r.id,version:r.version,cambios});
+    if(!res.ok){
+     estado.textContent=res.mensaje||"No se pudo confirmar el guardado.";
+     if(res.conflicto||res.parcial){bloqueado=true;crear("p","Vuelve a Consultar reportes para verificar la información actual.",form);}
+     return;
+    }
+    guardado=true;bloqueado=true;
+    estado.textContent=res.mensaje||"Cambios guardados.";
+    saEstado(res.mensaje||"Cambios guardados.");
+    const actualizado=await saPeticion({accion:"consultarReportesSA",token:saToken});
+    if(!actualizado.ok||!Array.isArray(actualizado.reportes))throw new Error("No se pudo actualizar la consulta");
+    saMostrarReportes(actualizado.reportes,{filtro:anterior,id:r.id});
+   }catch(err){
+    bloqueado=true;
+    estado.textContent=guardado?"Cambios guardados. No se pudo actualizar la lista; pulsa Consultar reportes.":"No se confirmó el resultado del guardado. Consulta reportes antes de volver a intentarlo.";
+   }finally{saOcupado=false;guardar.disabled=bloqueado;cancelar.disabled=false;volver.disabled=false;filtro.disabled=false;Object.values(campos).forEach(c=>c.disabled=bloqueado);}
+  });
+ }
+ filtro.onchange=()=>{if(!saOcupado)pintar();};
+ const seleccionado=opciones.id&&reportes.find(r=>String(r.id)===String(opciones.id));
+ if(seleccionado)detalle(seleccionado);else pintar();
 }
-
 </script>
 </body>
 </html>
