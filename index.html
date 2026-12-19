@@ -277,13 +277,14 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
     actualizarAvisos();
     return operaciones;
   }
-  window.SISO_ptCodigo=correo=>pedir("ptSolicitarCodigo",{correo},30000);
-  window.SISO_ptVerificar=(reto,codigo)=>pedir("ptVerificarCodigo",{reto,codigo},30000);
+  window.SISO_ptGestionIniciar=pin=>pedir("ptGestionIniciar",{pin},30000);
   window.SISO_ptConsultar=token=>pedir("ptConsultar",{token},25000);
   window.SISO_ptCerrar=token=>pedir("ptCerrar",{token},15000);
-  window.SISO_ptOpciones=token=>pedir("ptOpciones",{token},25000);
+  window.SISO_ptFormulario=()=>pedir("ptFormulario",{},25000);
   window.SISO_ptDetalle=(token,id)=>pedir("ptDetalle",{token,id},30000);
-  window.SISO_ptGuardar=(token,datos,solicitudId)=>pedir("ptGuardar",{token,datos,solicitudId},90000);
+  window.SISO_ptGuardarPublico=(formulario,datos)=>pedir("ptGuardarPublico",{formulario,datos},90000);
+  window.SISO_ptAreaEnlace=(token,id)=>pedir("ptAreaEnlace",{token,id},30000);
+  window.SISO_ptAreaDetalle=enlace=>pedir("ptAreaDetalle",{enlace},30000);
   window.SISO_leerDashboardInicio=()=>pedir("pwaIndicadoresInicio",{},20000);
   window.SISO_dashboardEntrar=pin=>pedir("saIniciarGestion",{pin},20000);
   window.SISO_leerDashboard=token=>pedir("pwaIndicadores",{token},25000);
@@ -4841,35 +4842,48 @@ function clear(){
   const token=session?.token;session=null;if(token)window.SISO_ptCerrar(token).catch(()=>{});
 }
 function status(msg){if(view){const n=view.querySelector('.pt-status');if(n)n.textContent=msg||'';}}
-function title(){view.replaceChildren(button('← Volver a Inicio',()=>{clear();volverInicio();window.scrollTo(0,0)},true),node('h1','','Permisos de Trabajo'),node('p','pt-muted','PROVIMIX | Acceso corporativo'),node('p','pt-status',''));view.querySelector('.pt-status').setAttribute('role','status');}
+function title(){view.replaceChildren(button('← Volver a Inicio',()=>{clear();volverInicio();window.scrollTo(0,0)},true),node('h1','','Permisos de Trabajo'),node('p','pt-muted','PROVIMIX'),node('p','pt-status',''));view.querySelector('.pt-status').setAttribute('role','status');}
+function menu(msg=''){
+  clear();title();status(msg);
+  const worker=node('section','pt-card');worker.append(node('h2','','Solicitar permiso'),node('p','pt-muted','Completa el formulario y firma. No necesitas contraseña ni correo.'),button('+ Nueva solicitud',newRequest));view.append(worker);
+  const manager=node('section','pt-card');manager.append(node('h2','','Gestión SISO'),node('p','pt-muted','Revisar solicitudes y gestionar los permisos.'),button('Entrar con contraseña',()=>login(),true));view.append(manager);
+  const area=node('section','pt-card');area.append(node('h2','','Revisión del jefe de área'),node('p','pt-muted','Abre el enlace individual que SISO te comparta. No necesitas contraseña.'));view.append(area);
+}
 function login(msg=''){
-  title();status(msg);const form=node('form','pt-card');form.append(node('h2','','Identificación corporativa'),node('p','pt-muted','Recibe un código temporal en tu correo autorizado.'));
-  const label=node('label','','Correo corporativo');label.htmlFor='ptEmail';const email=node('input');email.id='ptEmail';email.type='email';email.autocomplete='email';email.inputMode='email';email.placeholder='usuario@gprovivienda.com';email.required=true;email.maxLength=90;
-  const send=node('button','','Enviar código');send.type='submit';form.append(label,email,send);view.append(form);
-  form.onsubmit=async e=>{e.preventDefault();const g=epoch,correo=email.value.trim().toLowerCase();if(!/^[a-z0-9._%+-]{1,64}@gprovivienda\.com$/.test(correo)){status('Introduce un correo corporativo válido.');return;}send.disabled=true;status('Solicitando código…');try{const r=await window.SISO_ptCodigo(correo);if(!active(g))return;if(!r.ok)throw Error(r.mensaje||'No se pudo solicitar el código.');challenge=r.reto;code(r.mensaje);}catch(err){if(active(g))status(err.message);}finally{if(active(g))send.disabled=false;}};
+  clear();title();status(msg);view.append(button('← Volver a permisos',()=>menu(),true));const form=node('form','pt-card');form.append(node('h2','','Gestión SISO'),node('p','pt-muted','Usa la misma contraseña de gestión SISO.'));
+  const label=node('label','','Contraseña SISO');label.htmlFor='ptPin';const pin=node('input');pin.id='ptPin';pin.type='password';pin.inputMode='numeric';pin.autocomplete='off';pin.maxLength=4;pin.pattern='[0-9]{4}';pin.required=true;
+  const send=node('button','','Ingresar a gestión');send.type='submit';form.append(label,pin,send);view.append(form);
+  form.onsubmit=async e=>{e.preventDefault();const g=epoch,val=pin.value.trim();if(!/^[0-9]{4}$/.test(val)){status('Introduce la contraseña SISO.');return;}send.disabled=true;pin.value='';status('Verificando…');try{const r=await window.SISO_ptGestionIniciar(val);if(!active(g))return;if(!r.ok)throw Error(r.mensaje||'Acceso no autorizado.');session=r;expiry=setTimeout(()=>{if(view?.isConnected){clear();login('Sesión vencida.');}},Math.max(0,r.vencimiento-Date.now()));await consult();}catch(err){if(active(g))status(err.message);}finally{if(active(g))send.disabled=false;}};
 }
-function code(msg){title();status(msg);const form=node('form','pt-card');form.append(node('h2','','Código temporal'),node('p','pt-muted','Introduce el código de 8 dígitos recibido. Vence en 5 minutos.'));
-  const label=node('label','','Código de verificación');label.htmlFor='ptCode';const input=node('input');input.id='ptCode';input.type='text';input.inputMode='numeric';input.autocomplete='one-time-code';input.maxLength=8;input.pattern='[0-9]{8}';input.required=true;
-  const send=node('button','','Verificar e ingresar');send.type='submit';form.append(label,input,send);view.append(form,button('Cambiar correo o solicitar otro código',()=>{clear();login();},true));
-  form.onsubmit=async e=>{e.preventDefault();const g=epoch;send.disabled=true;status('Verificando…');try{const r=await window.SISO_ptVerificar(challenge,input.value.trim());if(!active(g))return;if(!r.ok)throw Error(r.mensaje||'Código inválido.');challenge=null;session=r;expiry=setTimeout(()=>{if(view?.isConnected){clear();login('Sesión vencida.');}},Math.max(0,r.vencimiento-Date.now()));await consult();}catch(err){if(active(g))status(err.message);}finally{if(active(g))send.disabled=false;}};
-}
-
 function checkResponse(r){if(r&&r.ok)return true;if(r?.codigo==='SESION_REQUERIDA'){clear();login('Inicia sesión nuevamente.');return false;}throw Error(r?.mensaje||'Operación no disponible.');}
 function list(titleText,rows){const card=node('section','pt-card');card.append(node('h2','',titleText+' ('+rows.length+')'));if(!rows.length)card.append(node('p','pt-muted','No hay permisos para mostrar.'));for(const r of rows){const item=node('div','pt-item');item.append(node('strong','',r.id),node('p','',r.planta+' · '+r.tipo),node('p','pt-muted','Responsable: '+(r.responsable||'—')+' | '+(r.fecha||'—')),node('p','',r.estado||'Sin estado'),button('Ver detalle',()=>detail(r.id),true));card.append(item);}return card;}
 async function consult(message=''){
   if(!session)return;const g=++epoch,token=session.token;
-  title();status('Cargando permisos…');const user=node('section','pt-card');user.append(node('h2','',session.usuario.nombre),node('p','pt-muted',session.usuario.correo+' · '+session.usuario.rol),node('p','pt-muted','Solicitudes y consulta de verificaciones. La aprobación real continúa bloqueada.'));view.append(user);
-  const actions=node('div','pt-actions');const refresh=button('Actualizar',()=>consult(),true),logout=button('Cerrar sesión',()=>{clear();login('Sesión cerrada.');},true);actions.append(refresh,logout);view.append(actions);refresh.disabled=true;
-  try{const r=await window.SISO_ptConsultar(token);if(!active(g))return;if(!checkResponse(r))return;session.usuario=r.usuario;status(message||'Consulta actualizada.');if(r.usuario.puedeSolicitar)actions.prepend(button('+ Nueva solicitud',newRequest));view.append(list('Mis permisos',r.mios||[]));if(r.usuario.puedeAprobarArea||r.usuario.puedeAprobarSISO)view.append(list('Pendientes de mi aprobación',r.pendientes||[]));}
+  title();status('Cargando permisos…');const user=node('section','pt-card');user.append(node('h2','',session.usuario.nombre),node('p','pt-muted','Gestión · '+session.usuario.rol),node('p','pt-muted','Solicitudes y consulta de verificaciones. La aprobación real continúa bloqueada.'));view.append(user);
+  const actions=node('div','pt-actions');const refresh=button('Actualizar',()=>consult(),true),logout=button('Cerrar sesión',()=>menu('Sesión cerrada.'),true);actions.append(refresh,logout);view.append(actions);refresh.disabled=true;
+  try{const r=await window.SISO_ptConsultar(token);if(!active(g))return;if(!checkResponse(r))return;session.usuario=r.usuario;status(message||'Consulta actualizada.');view.append(list('Permisos de trabajo',r.permisos||[]));}
   catch(err){if(active(g))status(err.message);}finally{if(active(g))refresh.disabled=false;}
 }
 function detailRow(label,value){const row=node('div','pt-detail-row');row.append(node('b','',label),node('div','',value||'—'));return row;}
+function renderDetail(r){
+  const p=r.permiso,card=node('section','pt-card');card.append(node('h2','',p.id),node('p','pt-notice',p.estado||'Sin estado'));
+  for(const [label,key] of [['Planta / Proyecto','planta'],['Área / ubicación','ubicacion'],['Tipo de trabajo','tipo'],['Descripción','descripcion'],['Tipo de personal','personal'],['Empresa','empresa'],['Solicitante','solicitante'],['Responsable del área','responsable'],['Inicio previsto','inicio'],['Fin previsto','fin'],['Personal ejecutor','trabajadores'],['Peligros identificados','peligros'],['Medidas de control','controles'],['EPP','epp'],['Aprobación SISO','siso'],['Aprobación del área','area']])card.append(detailRow(label,p[key]));
+  view.append(card,firmasDetalle(r.firmas));const ver=node('section','pt-card');ver.append(node('h2','','Verificaciones ('+(r.verificaciones||[]).length+')'));if(!(r.verificaciones||[]).length)ver.append(node('p','pt-muted','No hay verificaciones registradas.'));for(const v of r.verificaciones||[]){const row=node('div','pt-detail-row');row.append(node('b','',v.etapa||'Verificación'),node('strong','',v.control),node('p','',v.resultado+(v.estado?' · '+v.estado:'')));if(v.verificadoPor)row.append(node('p','pt-muted','Verificado por: '+v.verificadoPor));if(v.observaciones)row.append(node('p','pt-muted',v.observaciones));ver.append(row);}view.append(ver,node('p','pt-notice','Consulta de controles. No es una autorización para iniciar trabajos.'));
+}
 async function detail(id){
   if(!session)return;const g=++epoch,token=session.token;title();view.append(button('← Volver a permisos',()=>consult(),true));status('Cargando detalle…');window.scrollTo(0,0);
-  try{const r=await window.SISO_ptDetalle(token,id);if(!active(g))return;if(!checkResponse(r))return;const p=r.permiso,card=node('section','pt-card');card.append(node('h2','',p.id),node('p','pt-notice',p.estado||'Sin estado'));
-  for(const [label,key] of [['Planta / Proyecto','planta'],['Área / ubicación','ubicacion'],['Tipo de trabajo','tipo'],['Descripción','descripcion'],['Tipo de personal','personal'],['Empresa','empresa'],['Solicitante','solicitante'],['Responsable del área','responsable'],['Inicio previsto','inicio'],['Fin previsto','fin'],['Personal ejecutor','trabajadores'],['Peligros identificados','peligros'],['Medidas de control','controles'],['EPP','epp'],['Aprobación SISO','siso'],['Aprobación del área','area']])card.append(detailRow(label,p[key]));
-  view.append(card,firmasDetalle(r.firmas));const ver=node('section','pt-card');ver.append(node('h2','','Verificaciones ('+(r.verificaciones||[]).length+')'));if(!(r.verificaciones||[]).length)ver.append(node('p','pt-muted','No hay verificaciones registradas.'));for(const v of r.verificaciones||[]){const row=node('div','pt-detail-row');row.append(node('b','',v.etapa||'Verificación'),node('strong','',v.control),node('p','',v.resultado+(v.estado?' · '+v.estado:'')));if(v.verificadoPor)row.append(node('p','pt-muted','Verificado por: '+v.verificadoPor));if(v.observaciones)row.append(node('p','pt-muted',v.observaciones));ver.append(row);}view.append(ver,node('p','pt-notice','Consulta de controles. No es una autorización para iniciar trabajos.'));status('Detalle actualizado.');
+  try{const r=await window.SISO_ptDetalle(token,id);if(!active(g))return;if(!checkResponse(r))return;renderDetail(r);status('Detalle actualizado.');
+    if(r.permiso.estado==='PENDIENTE DE APROBACIÓN'){
+      const share=node('section','pt-card');share.append(node('h2','','Revisión del jefe del área'),node('p','pt-muted','Genera un enlace privado de este permiso para '+r.permiso.responsable+'. Vence en 24 horas. El jefe no necesita contraseña.'));const result=node('div');
+      const btn=button('Generar enlace de revisión',async()=>{if(!confirm('Generar un nuevo enlace invalida el enlace anterior de este permiso. ¿Continuar?'))return;btn.disabled=true;result.replaceChildren();try{const x=await window.SISO_ptAreaEnlace(token,id);if(!active(g))return;if(!checkResponse(x))return;if(!/^PT-\\d{4}-\\d{4,}\\.[a-f0-9]{64}$/.test(x.enlace))throw Error('Enlace no disponible.');const url=location.origin+location.pathname+'#pt-area='+x.enlace,link=node('input');link.type='text';link.readOnly=true;link.value=url;link.setAttribute('aria-label','Enlace privado del jefe');result.append(link,button('Copiar enlace',async()=>{try{await navigator.clipboard.writeText(url);status('Enlace copiado. Compártelo solo con el jefe asignado.');}catch{link.focus();link.select();status('Selecciona y copia el enlace.');}},true),node('p','pt-muted','Compártelo únicamente con el responsable asignado. No se envían correos automáticamente.'));}catch(e){if(active(g))status(e.message);}finally{if(active(g))btn.disabled=false;}});
+      share.append(btn,result);view.insertBefore(share,view.children[view.children.length-2]||null);
+    }
   }catch(err){if(active(g))status(err.message);}
+}
+async function areaReview(enlace){
+  clear();const g=++epoch;title();status('Cargando permiso asignado…');
+  try{const r=await window.SISO_ptAreaDetalle(enlace);if(!active(g))return;if(!r.ok)throw Error(r.mensaje||'Enlace no disponible.');renderDetail(r);status('Revisión del jefe del área');view.append(node('p','pt-notice','La revisión está disponible sin contraseña. La aprobación con firma se habilitará después de finalizar los controles SISO. Este permiso no autoriza trabajos.'));}
+  catch(e){if(active(g))status(e.message);}
 }
 function field(parent,label,key,kind='text',options=[],max=160,placeholder=''){
   const wrap=node('div','pt-field'),lb=node('label','',label),id='ptNew-'+key;lb.htmlFor=id;const el=node(kind==='select'?'select':kind==='textarea'?'textarea':'input');el.id=id;el.name=key;el.required=true;
@@ -4877,8 +4891,8 @@ function field(parent,label,key,kind='text',options=[],max=160,placeholder=''){
   else{if(kind!=='textarea')el.type=kind;else el.rows=3;if(!['date','time'].includes(kind))el.maxLength=max;if(placeholder)el.placeholder=placeholder;}
   wrap.append(lb,el);parent.append(wrap);return el;
 }
-function firmaSolicitud(form){
-  const box=node('section','pt-signature');box.append(node('h3','','Firma electrónica del solicitante'),node('p','pt-muted',session.usuario.nombre+' · '+session.usuario.correo),node('p','pt-muted','Firma con el dedo o el cursor dentro del recuadro.'));
+function firmaSolicitud(form,nombre){
+  const box=node('section','pt-signature'),identidad=node('p','pt-muted','Nombre declarado por el solicitante');box.append(node('h3','','Firma electrónica del solicitante'),identidad,node('p','pt-muted','Firma con el dedo o el cursor dentro del recuadro.'));nombre.addEventListener('input',()=>{identidad.textContent=nombre.value.trim()||'Nombre declarado por el solicitante';});
   const canvas=node('canvas');canvas.width=640;canvas.height=240;canvas.setAttribute('aria-label','Recuadro de firma manuscrita');canvas.setAttribute('role','img');
   const ctx=canvas.getContext('2d');let trazos=[],stroke=null,pointer=null,total=0;
   const hint=node('p','pt-muted','Sin firma');hint.setAttribute('aria-live','polite');
@@ -4903,16 +4917,16 @@ function firmasDetalle(firmas){
   const card=node('section','pt-card');card.append(node('h2','','Firmas electrónicas'));
   for(const [key,label] of [['SOLICITANTE','Solicitante'],['AREA','Responsable del área'],['SISO','SISO']]){
     const info=firmas?.[key],row=node('div','pt-detail-row');row.append(node('b','',label),node('div','pt-sig-state',info?.estado||'Sin firma'));
-    if(info?.estado==='REGISTRADA'){const date=new Date(info.fecha);row.append(node('div','',info.nombre||'—'),node('p','pt-muted',Number.isFinite(date.getTime())?date.toLocaleString('es-PA',{timeZone:'America/Panama'}):'Fecha no disponible'));}
+    if(info?.estado==='REGISTRADA'){const date=new Date(info.fecha);row.append(node('div','',info.nombre||'—'),node('p','pt-muted',Number.isFinite(date.getTime())?date.toLocaleString('es-PA',{timeZone:'America/Panama'}):'Fecha no disponible'));if(info.identidad==='DECLARADA_SIN_AUTENTICACION')row.append(node('p','pt-muted','Identidad declarada por el solicitante; sin autenticación.'));}
     card.append(row);
   }
   card.append(node('p','pt-muted','La firma del solicitante no constituye aprobación del permiso.'));return card;
 }
 async function newRequest(){
-  if(!session?.usuario?.puedeSolicitar)return;const g=++epoch,token=session.token;title();const back=button('← Volver a permisos',()=>consult(),true);view.append(back);status('Cargando formulario…');window.scrollTo(0,0);
-  try{const r=await window.SISO_ptOpciones(token);if(!active(g))return;if(!checkResponse(r))return;const c=r.catalogo;if(!c?.tipos||!c?.grupos||!Array.isArray(r.responsables))throw Error('Formulario no disponible.');
+  clear();const g=++epoch;title();const back=button('← Volver a permisos',()=>menu(),true);view.append(back);status('Cargando formulario…');window.scrollTo(0,0);
+  try{const r=await window.SISO_ptFormulario();if(!active(g))return;if(!checkResponse(r))return;const c=r.catalogo;if(!c?.tipos||!c?.grupos||!Array.isArray(r.responsables))throw Error('Formulario no disponible.');
   const form=node('form','pt-card');form.append(node('h2','','Nueva solicitud de permiso'),node('p','pt-notice','Registra una solicitud pendiente de revisión. No autoriza el inicio de trabajos. Marca los controles según su estado real; no se aprueba automáticamente.'));
-  const f={};f.planta=field(form,'Planta / Proyecto','planta','text',[],160,'Ej. Planta Pacora');f.ubicacion=field(form,'Área / ubicación','ubicacion','text',[],240);f.descripcion=field(form,'Descripción de la actividad','descripcion','textarea',[],3000);
+  const f={};f.solicitante=field(form,'Nombre completo del solicitante','solicitante','text',[],120,'Escribe tu nombre y apellido');f.solicitante.autocomplete='name';f.planta=field(form,'Planta / Proyecto','planta','text',[],160,'Ej. Planta Pacora');f.ubicacion=field(form,'Área / ubicación','ubicacion','text',[],240);f.descripcion=field(form,'Descripción de la actividad','descripcion','textarea',[],3000);
   form.append(node('h3','','Tipo(s) de trabajo'));const tipos=node('div');const ch={};for(const t of Object.keys(c.tipos)){const label=node('label','pt-check'),cb=node('input');cb.type='checkbox';cb.value=t;ch[t]=cb;label.append(cb,node('span','',t));tipos.append(label);}form.append(tipos);
   f.tipoPersonal=field(form,'Tipo de personal','tipoPersonal','select',c.personal);f.empresa=field(form,'Empresa ejecutora','empresa','text',[],200);f.responsable=field(form,'Responsable del área','responsable','select',r.responsables.map(x=>x.nombre));f.trabajadores=field(form,'Personal ejecutor','trabajadores','textarea',[],2000);
   form.append(node('h3','','Vigencia prevista'));f.fechaInicio=field(form,'Fecha de inicio','fechaInicio','date');f.horaInicio=field(form,'Hora de inicio','horaInicio','time');f.fechaFin=field(form,'Fecha de finalización','fechaFin','date');f.horaFin=field(form,'Hora de finalización','horaFin','time');
@@ -4921,10 +4935,10 @@ async function newRequest(){
   const answers=new Map(),selected=()=>Object.keys(ch).filter(t=>ch[t].checked);
   function renderChecks(){checks.replaceChildren();const groups=[['Verificación general','ptVerificacion'],...selected().map(t=>[t,c.tipos[t]])];for(const [label,gp] of groups){checks.append(node('h3','',label));for(const control of c.grupos[gp]||[]){const key=gp+'|'+control,row=node('div','pt-control'),lab=node('label','',control),sel=node('select');sel.required=true;sel.id='ptCheck'+checks.children.length;lab.htmlFor=sel.id;for(const [value,text] of [['','Selecciona resultado'],['SÍ','Sí — verificado'],['NO','No — pendiente / no conforme']]){const opt=node('option','',text);opt.value=value;sel.append(opt);}sel.value=answers.get(key)||'';sel.onchange=()=>answers.set(key,sel.value);row.append(lab,sel);checks.append(row);}}}
   Object.values(ch).forEach(cb=>cb.onchange=renderChecks);renderChecks();
-  const signature=firmaSolicitud(form);
+  const signature=firmaSolicitud(form,f.solicitante);
   const error=node('p','pt-error','');error.setAttribute('role','alert');const submit=node('button','pt-submit','Registrar solicitud');submit.type='submit';form.append(error,submit);view.append(form);
-  const canWrite=r.escrituras===true&&r.responsables.length>0&&r.firmaRequerida===true;submit.disabled=!canWrite;status(canWrite?'Completa la solicitud.':'Guardado no disponible en esta sesión.');if(!canWrite)error.textContent='No hay responsables disponibles o el servidor de firmas todavía no está habilitado.';
-  const solicitudId=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');let sending=false;
+  const canWrite=r.escrituras===true&&r.responsables.length>0&&r.firmaRequerida===true&&/^[a-f0-9]{64}$/.test(r.formulario||'');submit.disabled=!canWrite;status(canWrite?'Completa la solicitud.':'Guardado no disponible en esta sesión.');if(!canWrite)error.textContent='No hay responsables disponibles o el servidor de firmas todavía no está habilitado.';
+  let sending=false;
   form.onsubmit=async e=>{e.preventDefault();if(sending||!active(g)||!canWrite)return;error.textContent='';const tiposTrabajo=selected();if(!tiposTrabajo.length){error.textContent='Selecciona al menos un tipo de trabajo.';tipos.scrollIntoView({block:'center'});return;}
     const datos=Object.fromEntries(Object.entries(f).map(([key,el])=>[key,el.value.trim()]));datos.tiposTrabajo=tiposTrabajo;const inicio=new Date(datos.fechaInicio+'T'+datos.horaInicio+':00-05:00'),fin=new Date(datos.fechaFin+'T'+datos.horaFin+':00-05:00');if(!(fin>inicio&&fin>new Date())){error.textContent='Revisa fechas y horas. El fin debe ser posterior al inicio y al momento actual.';return;}
     datos.verificaciones=['ptVerificacion',...tiposTrabajo.map(t=>c.tipos[t])].flatMap(gp=>c.grupos[gp].map(control=>({tipo:gp,control,resultado:answers.get(gp+'|'+control)||''})));
@@ -4932,13 +4946,14 @@ async function newRequest(){
     if(!signature.valid()){error.textContent='Dibuja tu firma completa y confirma la declaración.';signature.box.scrollIntoView({block:'center'});return;}datos.firma=signature.value();
     if(!confirm('¿Registrar esta solicitud firmada? Quedará PENDIENTE DE APROBACIÓN y no autoriza trabajos.'))return;
     sending=true;submit.disabled=true;back.disabled=true;status('Registrando solicitud…');error.textContent='';
-    try{const result=await window.SISO_ptGuardar(token,datos,solicitudId);if(!active(g))return;if(!checkResponse(result))return;if(!/^PT-\d{4}-\d{4,}$/.test(String(result.idPermiso||'')))throw Error('No se recibió el número de permiso.');await consult('Solicitud '+result.idPermiso+' registrada. Pendiente de aprobación.');window.scrollTo(0,0);}
-    catch(err){if(active(g)){error.textContent=(err.message||'No se pudo confirmar el registro.')+' Revisa Mis permisos antes de volver a enviar.';status('No se confirmó el registro.');}}
+    try{const result=await window.SISO_ptGuardarPublico(r.formulario,datos);if(!active(g))return;if(!checkResponse(result))return;if(!/^PT-\d{4}-\d{4,}$/.test(String(result.idPermiso||'')))throw Error('No se recibió el número de permiso.');++epoch;title();status('Solicitud registrada.');const receipt=node('section','pt-card');receipt.append(node('h2','',result.idPermiso),node('p','pt-notice','PENDIENTE DE APROBACIÓN'),node('p','','Anota este número y comunícalo a tu responsable. La solicitud no autoriza el inicio del trabajo.'),button('Volver a permisos',()=>menu(),true));view.append(receipt);window.scrollTo(0,0);}
+    catch(err){if(active(g)){error.textContent=(err.message||'No se pudo confirmar el registro.')+' Si no se confirmó el registro, consulta con SISO antes de volver a enviar.';status('No se confirmó el registro.');}}
     finally{if(active(g)){sending=false;submit.disabled=false;back.disabled=false;}}
   };
   }catch(err){if(active(g))status(err.message);}
 }
-window.abrirPermisosPWA=function(){clear();SISO_cerrarConsultaDesarrollo();const root=document.getElementById('sisoPrincipal');view=node('section');view.id='ptNative';root.replaceChildren(view);window.scrollTo(0,0);login();};
+window.abrirPermisosPWA=function(enlace){clear();SISO_cerrarConsultaDesarrollo();const root=document.getElementById('sisoPrincipal');view=node('section');view.id='ptNative';root.replaceChildren(view);window.scrollTo(0,0);if(typeof enlace==='string'&&/^PT-\\d{4}-\\d{4,}\\.[a-f0-9]{64}$/.test(enlace))areaReview(enlace);else menu();};
+const match=location.hash.match(/^#pt-area=(PT-\\d{4}-\\d{4,}\\.[a-f0-9]{64})$/);if(match){history.replaceState(null,'',location.pathname+location.search);window.abrirPermisosPWA(match[1]);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&Date.now()>=session.vencimiento&&view?.isConnected){clear();login('Sesión vencida.');}});
 })();
 </script>
