@@ -227,7 +227,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
     ["CEPP_procesarFactura",2],["CEPP_prevalidarConfirmacion",3],
     ["CEPP_confirmarCompraHistorica",3]
   ]);
-  const permitidos = new Set(["pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
+  const permitidos = new Set(["pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
   async function pedir(accion,datos,maxMs=25000) {
     if (!permitidos.has(accion)) throw new Error("Operación no autorizada.");
     const body=JSON.stringify({accion,...datos});
@@ -277,6 +277,10 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
     actualizarAvisos();
     return operaciones;
   }
+  window.SISO_leerDashboardInicio=()=>pedir("pwaIndicadoresInicio",{},20000);
+  window.SISO_dashboardEntrar=pin=>pedir("saIniciarGestion",{pin},20000);
+  window.SISO_leerDashboard=token=>pedir("pwaIndicadores",{token},25000);
+  window.SISO_dashboardSalir=token=>pedir("saCerrarGestion",{token},15000);
   window.SISO_operacionesActivas=()=>operaciones;
   window.SISO_actualizarEstado=verificarEstado;
   window.SISO_nuevaSolicitud=function(){idReporteSolicitud=null;};
@@ -381,6 +385,45 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
 })();
 
 </script>
+<style>
+.siso-kpi-note.siso-dash-note{display:block;margin:-2px 0 14px;line-height:1.5;color:#62566c}
+.siso-kpis.siso-dash-link{cursor:pointer}
+.siso-dash{color:#261b32;margin:0 auto 26px;max-width:880px;font-size:15px}
+.siso-dash h1{font-size:clamp(22px,5vw,32px);margin:0;color:#412260}
+.siso-dash h2{font-size:17px;margin:0 0 12px;color:#412260}
+.siso-dash .dash-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 4px}
+.siso-dash .dash-status{font-size:13px;color:#655b70;margin:0 0 18px;min-height:19px}
+.siso-dash .dash-back,.siso-dash .dash-refresh{appearance:none;border:0;border-radius:10px;color:#542879;background:#ede8f3;font-weight:700;padding:11px 15px;cursor:pointer;font-size:14px}
+.siso-dash .dash-refresh:disabled{opacity:.65;cursor:wait}
+.siso-dash .dash-panel{border:1px solid #e5dfeb;border-radius:16px;background:#fff;box-shadow:0 3px 10px #3013400d;margin:0 0 14px;padding:15px}
+.siso-dash .dash-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.siso-dash .dash-tile{border-radius:11px;background:#f5f1f8;padding:12px 8px;min-width:0}
+.siso-dash .dash-tile strong{font-size:clamp(21px,5vw,30px);font-variant-numeric:tabular-nums;display:block;color:#542879;line-height:1.2;overflow-wrap:anywhere}
+.siso-dash .dash-tile span{font-size:12px;line-height:1.3;display:block;margin-top:5px}
+.siso-dash .dash-note{color:#655b70;line-height:1.45;font-size:12px;margin:10px 0 0}
+.siso-dash .dash-plant{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid #eee9f2;gap:12px}
+.siso-dash .dash-plant:last-child{border:0;padding-bottom:0}
+.siso-dash .dash-plant b{display:block;font-size:15px}
+.siso-dash .dash-plant small{display:block;color:#655b70;font-size:12px;margin-top:3px}
+.siso-dash .dash-days{font-size:25px;font-weight:bold;white-space:nowrap;color:#16723c}
+.siso-dash .dash-days small{display:inline;font-weight:normal}
+.siso-dash .dash-table-wrap{overflow-x:auto}
+.siso-dash table{border-collapse:collapse;width:100%;min-width:300px;font-size:13px;font-variant-numeric:tabular-nums}
+.siso-dash th,.siso-dash td{text-align:right;padding:8px 6px;border-bottom:1px solid #eee9f2}
+.siso-dash th:first-child,.siso-dash td:first-child{text-align:left}
+.siso-dash th{color:#542879;font-size:12px;background:#f5f1f8}
+.siso-dash tr.dash-current td{background:#f3edf8;font-weight:bold}
+.siso-dash .dash-empty{color:#655b70;font-size:14px}
+.siso-dash .dash-login{max-width:440px;margin:18px auto}
+.siso-dash .dash-login label{display:block;font-weight:700;margin:18px 0 6px;color:#412260}
+.siso-dash .dash-login input{width:100%;box-sizing:border-box;border:1px solid #d9d1e1;border-radius:10px;padding:14px;background:#fff;font-size:18px;text-align:center}
+.siso-dash .dash-enter{display:block;width:100%;border:0;border-radius:10px;background:#542879;color:#fff;font-weight:700;font-size:15px;padding:14px;margin:12px 0 0;cursor:pointer}
+.siso-dash .dash-enter:disabled{opacity:.65;cursor:wait}
+.siso-dash .dash-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.siso-dash .dash-logout{appearance:none;border:1px solid #e2d9e9;background:white;color:#542879;font-weight:700;font-size:12px;padding:9px 12px;border-radius:8px;cursor:pointer}
+
+.siso-dash [hidden]{display:none!important}
+</style>
 </head>
 
 <body>
@@ -4583,5 +4626,165 @@ return;
 </script>
 
 
-<script>function actualizarFechaInicio(){var e=document.getElementById("homeDate");if(e)e.textContent=new Intl.DateTimeFormat("es-PA",{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"America/Panama"}).format(new Date());} actualizarFechaInicio(); new MutationObserver(actualizarFechaInicio).observe(document.getElementById("sisoPrincipal"),{childList:true});</script></body>
+<script>function actualizarFechaInicio(){var e=document.getElementById("homeDate");if(e)e.textContent=new Intl.DateTimeFormat("es-PA",{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"America/Panama"}).format(new Date());} actualizarFechaInicio(); new MutationObserver(actualizarFechaInicio).observe(document.getElementById("sisoPrincipal"),{childList:true});</script><script>
+/* Dashboard público limitado + detalle autorizado por el PIN existente. */
+(function(){
+  'use strict';
+  const root=document.getElementById('sisoPrincipal');
+  const nf=new Intl.NumberFormat('es-PA',{maximumFractionDigits:0});
+  const dec=new Intl.NumberFormat('es-PA',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const pct=new Intl.NumberFormat('es-PA',{style:'percent',maximumFractionDigits:2});
+  const format=(v,f=nf)=>typeof v==='number'&&Number.isFinite(v)?f.format(v):'—';
+  let publicData=null, publicFetched=0, publicPending=null, publicError='', currentHome=null;
+  let data=null, token=null, vence=0, generation=0, detailPending=false, detailError='', authPending=false, expiryTimer=null;
+  function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;}
+  function home(){
+    const h=root.querySelector('.home-siso'); if(!h)return;
+    if(h!==currentHome){
+      currentHome=h;
+      for(const b of h.querySelectorAll('.module-card')){
+        if(b.querySelector('h3')?.textContent.trim()==='Indicadores SISO'){
+          b.disabled=false;b.removeAttribute('aria-disabled');b.onclick=open;
+          const st=b.querySelector('.module-status');if(st)st.textContent='Consultar';
+        }
+      }
+      for(const b of h.querySelectorAll('.siso-bottom button')){
+        if(b.textContent.trim()==='Indicadores'){
+          b.disabled=false;b.removeAttribute('aria-disabled');b.onclick=open;
+        }
+      }
+      const k=h.querySelector('.siso-kpis');
+      if(k){k.classList.add('siso-dash-link');k.setAttribute('role','button');k.tabIndex=0;k.setAttribute('aria-label','Abrir Dashboard SISO');k.onclick=open;k.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}};}
+      const note=h.querySelector('.siso-kpi-note');if(note)note.classList.add('siso-dash-note');
+      refreshPublic();
+    }
+    paintHome();
+  }
+  function paintHome(){
+    const h=root.querySelector('.home-siso');if(!h)return;
+    const k=h.querySelectorAll('.siso-kpis strong');
+    const note=h.querySelector('.siso-kpi-note');
+    const values=publicData?[format(publicData.diasSinIncidentes),format(publicData.actual.if,dec),format(publicData.actual.is,dec)]:['—','—','—'];
+    k.forEach((node,i)=>{node.textContent=values[i]||'—';node.removeAttribute('aria-label');});
+    if(note){
+      if(publicError)note.textContent=publicData?'Sin conexión · Última consulta disponible.':'Indicadores no disponibles por el momento.';
+      else if(publicPending&&!publicData)note.textContent='Consultando indicadores…';
+      else if(publicData)note.textContent='Días: plantas registradas | '+publicData.actual.nombre+((publicData.actual.if===null||publicData.actual.is===null)?' · IF/IS sin datos':' · IF/IS del mes');
+      else note.textContent='Consultando indicadores…';
+    }
+  }
+  function refreshPublic(force=false){
+    if(publicPending)return publicPending;
+    if(!force&&Date.now()-publicFetched<(publicError?30000:120000))return Promise.resolve(publicData);
+    publicError='';
+    publicPending=Promise.resolve().then(()=>window.SISO_leerDashboardInicio()).then(r=>{
+      if(!r?.ok||!r.actual)throw new Error('Indicadores no disponibles.');
+      publicData=r;publicFetched=Date.now();
+    }).catch(e=>{publicError=e.message;publicFetched=Date.now();}).finally(()=>{publicPending=null;paintHome();});
+    paintHome();return publicPending;
+  }
+  function tile(grid,label,value){const n=el('div','dash-tile');n.append(el('strong','',value),el('span','',label));grid.append(n);}
+  function panel(parent,title){const p=el('section','dash-panel');p.append(el('h2','',title));parent.append(p);return p;}
+  function grid(p,items){const g=el('div','dash-grid');for(const [l,v] of items)tile(g,l,v);p.append(g);}
+  function clearSession(){
+    const previous=token;
+    generation++;token=null;vence=0;data=null;detailPending=false;authPending=false;
+    if(expiryTimer!==null){clearTimeout(expiryTimer);expiryTimer=null;}
+    if(previous)window.SISO_dashboardSalir(previous).catch(()=>{});
+  }
+  function expire(){
+    clearSession();detailError='Sesión cerrada. Ingresa el PIN para consultar.';render();
+  }
+  function login(body,status,button,logout){
+    button.hidden=true;logout.hidden=true;
+    status.textContent=detailError||'Acceso exclusivo de gestión SISO';
+    const form=el('form','dash-panel dash-login');
+    form.append(el('h2','','Acceso al Dashboard'),el('p','dash-note','Ingresa el mismo PIN de gestión de Seguridad en Acción.'));
+    const label=el('label','','PIN de gestión');label.htmlFor='dashPin';
+    const pin=el('input');pin.id='dashPin';pin.type='password';pin.inputMode='numeric';pin.pattern='[0-9]{4}';pin.maxLength=4;pin.required=true;pin.autocomplete='off';pin.setAttribute('aria-label','PIN de gestión');pin.disabled=authPending;
+    const enter=el('button','dash-enter',authPending?'Verificando…':'Ingresar');enter.type='submit';enter.disabled=authPending;
+    form.append(label,pin,enter);form.onsubmit=e=>{e.preventDefault();const valor=pin.value;pin.value='';authenticate(valor);};body.append(form);
+  }
+  function render(){
+    const view=root.querySelector('#sisoDashboard');if(!view)return;
+    const status=view.querySelector('.dash-status'),body=view.querySelector('.dash-body'),button=view.querySelector('.dash-refresh'),logout=view.querySelector('.dash-logout');
+    body.replaceChildren();
+    if(token&&Date.now()>=vence){expire();return;}
+    if(!token){login(body,status,button,logout);return;}
+    button.hidden=false;logout.hidden=false;button.disabled=detailPending;button.textContent=detailPending?'Consultando…':'Actualizar';
+    status.textContent=detailError?(data?'No se pudo actualizar. Última consulta disponible.':detailError):detailPending?'Consultando el Sistema Integrado…':data?'Conectado a Google Sheets · Consulta '+new Intl.DateTimeFormat('es-PA',{dateStyle:'short',timeStyle:'short',timeZone:'America/Panama'}).format(new Date(data.consulta)):'';
+    if(!data)return;
+    let p=panel(body,'Indicadores de '+data.actual.nombre.toLowerCase()+' '+data.anio);
+    grid(p,[['Días sin incidentes¹',format(data.diasSinIncidentes)],['IF (mes)',format(data.actual.if,dec)],['IS (mes)',format(data.actual.is,dec)]]);
+    p.append(el('p','dash-note','¹ Menor conteo entre las plantas registradas'+(data.plantaReferencia?' ('+data.plantaReferencia+')':'')+'. '+((data.actual.if===null||data.actual.is===null)?'IF/IS sin datos para este mes.':'IF: índice de frecuencia. IS: índice de severidad.')));
+    p=panel(body,'Acumulado '+data.anio);
+    grid(p,[['IF acumulado',format(data.anual.if,dec)],['IS acumulado',format(data.anual.is,dec)],['Accidentes de trabajo',format(data.anual.accidentes)],['Días perdidos',format(data.anual.perdidos)],['Charlas realizadas',format(data.anual.charlasRealizadas)],['Cumplimiento de charlas',format(data.anual.cumplimiento,pct)]]);
+    p.append(el('p','dash-note','Último mes con IF e IS completos: '+(data.ultimoMesConDatos||'sin datos')+'. Charlas programadas: '+format(data.anual.charlasProgramadas)+'.'));
+    p=panel(body,'Días sin incidentes por planta');
+    if(!data.plantas.length)p.append(el('div','dash-empty','No hay plantas registradas.'));
+    for(const planta of data.plantas){
+      const row=el('div','dash-plant'),name=el('div'),days=el('div','dash-days',format(planta.dias));
+      name.append(el('b','',planta.nombre),el('small','','Último incidente: '+planta.ultimoIncidente));days.append(el('small','',' días'));row.append(name,days);p.append(row);
+    }
+    p=panel(body,'Acciones correctivas');
+    grid(p,[['Eventos',format(data.acciones.eventos)],['Acciones abiertas',format(data.acciones.abiertas)],['Acciones vencidas',format(data.acciones.vencidas)],['Acciones cerradas',format(data.acciones.cerradas)],['% acciones cerradas',format(data.acciones.cierre,pct)],['% acciones eficaces',format(data.acciones.eficacia,pct)]]);
+    p=panel(body,'Evolución mensual');
+    const wrap=el('div','dash-table-wrap'),table=el('table'),head=el('thead'),hr=el('tr'),tb=el('tbody');
+    ['Mes','Horas-hombre','IF','IS'].forEach(t=>hr.append(el('th','',t)));head.append(hr);
+    for(const m of data.meses){
+      const tr=el('tr',m.mes===data.mes?'dash-current':'');
+      [m.nombre,format(m.horas),format(m.if,dec),format(m.is,dec)].forEach(t=>tr.append(el('td','',t)));tb.append(tr);
+    }
+    table.append(head,tb);wrap.append(table);p.append(wrap,el('p','dash-note','— indica que el dato no está registrado o no es calculable.'));
+  }
+  async function authenticate(pin){
+    if(authPending||token||!/^\d{4}$/.test(pin)){return;}
+    authPending=true;detailError='';const attempt=++generation;render();
+    try{
+      const r=await window.SISO_dashboardEntrar(pin);
+      const ok=r?.ok===true&&/^[a-f0-9-]{72}$/i.test(String(r.token||''))&&Number.isFinite(r.vencimiento)&&r.vencimiento>Date.now();
+      if(attempt!==generation){if(ok)window.SISO_dashboardSalir(r.token).catch(()=>{});return;}
+      if(!ok)throw new Error(r?.mensaje||'PIN incorrecto o acceso no autorizado.');
+      token=r.token;vence=r.vencimiento;expiryTimer=setTimeout(expire,Math.max(0,vence-Date.now()));
+      authPending=false;render();refreshDetail();
+    }catch(e){if(attempt===generation){authPending=false;detailError=e.message||'No fue posible iniciar sesión.';render();}}
+  }
+  async function refreshDetail(){
+    if(!token||detailPending)return;
+    if(Date.now()>=vence){expire();return;}
+    const session=token,attempt=generation;
+    detailPending=true;detailError='';render();
+    try{
+      const r=await window.SISO_leerDashboard(session);
+      if(attempt!==generation||session!==token)return;
+      if(r?.codigo==='SESION_REQUERIDA'){expire();return;}
+      if(!r?.ok)throw new Error(r?.mensaje||'Indicadores no disponibles.');
+      if(!r.actual||!r.anual||!r.acciones||!Array.isArray(r.plantas)||!Array.isArray(r.meses)||!Number.isFinite(Date.parse(r.consulta)))throw new Error('Respuesta incompleta del Dashboard.');
+      data=r;
+    }catch(e){if(attempt===generation)detailError=e.message||'No se pudo consultar el Dashboard.';}
+    finally{if(attempt===generation){detailPending=false;render();}}
+  }
+  function open(){
+    if(root.querySelector('#sisoDashboard'))return;
+    SISO_cerrarConsultaDesarrollo();
+    clearSession();detailError='';
+    const view=el('section','siso-dash');view.id='sisoDashboard';
+    const back=el('button','dash-back','← Volver al inicio');back.type='button';back.onclick=()=>{clearSession();volverInicio();window.scrollTo(0,0);};
+    const header=el('div','dash-header'),title=el('h1','','Dashboard SISO'),actions=el('div','dash-actions'),reload=el('button','dash-refresh','Actualizar'),logout=el('button','dash-logout','Cerrar sesión');
+    reload.type='button';reload.onclick=refreshDetail;logout.type='button';logout.onclick=()=>{clearSession();detailError='Sesión cerrada.';render();};actions.append(reload,logout);header.append(title,actions);
+    const status=el('p','dash-status');status.setAttribute('role','status');
+    view.append(back,header,status,el('div','dash-body'));root.replaceChildren(view);
+    window.scrollTo(0,0);render();
+  }
+  new MutationObserver(()=>{if(!root.querySelector('#sisoDashboard')&&(token||authPending))clearSession();home();}).observe(root,{childList:true});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)return;
+    if(token&&Date.now()>=vence)expire();
+    if(!root.hidden&&root.querySelector('.home-siso'))refreshPublic();
+  });
+  window.addEventListener('pagehide',()=>{if(token||authPending){clearSession();detailError='Sesión cerrada.';render();}});
+  home();
+})();
+</script>
+</body>
 </html>
