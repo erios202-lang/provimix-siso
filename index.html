@@ -4823,7 +4823,11 @@ return;
 #ptNative button.pt-secondary{background:white;color:#54258a}#ptNative button:disabled{opacity:.55}
 #ptNative form button{width:100%}#ptNative .pt-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 #ptNative .pt-item{border-top:1px solid #ece8f0;padding:12px 0;overflow-wrap:anywhere}#ptNative .pt-item strong{display:block;color:#54258a}
-#ptNative select,#ptNative textarea{display:block;width:100%;box-sizing:border-box;border:1px solid #cbc3d4;border-radius:9px;padding:12px;font-size:16px;margin:8px 0 16px;min-height:46px;background:white;color:#222}#ptNative textarea{min-height:90px;resize:vertical}#ptNative .pt-section-title{margin-top:22px;font-size:17px;color:#54258a}#ptNative .pt-field{margin:14px 0}#ptNative .pt-check{display:flex;align-items:center;gap:10px;margin:5px 0;padding:10px 0;border-bottom:1px solid #ece8f0;font-weight:500}#ptNative .pt-check input{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:#54258a}#ptNative .pt-control{border-bottom:1px solid #ece8f0;padding:10px 0}#ptNative .pt-control select{margin:7px 0 0}#ptNative .pt-actions button{flex:1 1 130px}#ptNative .pt-item button{width:100%;margin-top:6px}#ptNative .pt-detail-row{border-bottom:1px solid #eee7f2;padding:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}#ptNative .pt-detail-row b{display:block;color:#54258a;font-size:13px;margin-bottom:4px}#ptNative .pt-notice{background:#f4edf9;color:#452669;padding:12px;border-radius:10px;font-size:14px;line-height:1.5}#ptNative .pt-submit{margin-top:12px}#ptNative .pt-error{color:#a42a30;margin:10px 0;font-size:14px;line-height:1.45}#ptNative .pt-card h3{color:#54258a;font-size:17px;margin:16px 0 8px}#ptNative .pt-card button{max-width:100%}#ptNative .pt-status{font-size:14px;min-height:20px;color:#4f4561}#ptNative .pt-muted{font-size:14px;color:#62576c}
+#ptNative select,#ptNative textarea{display:block;width:100%;box-sizing:border-box;border:1px solid #cbc3d4;border-radius:9px;padding:12px;font-size:16px;margin:8px 0 16px;min-height:46px;background:white;color:#222}#ptNative textarea{min-height:90px;resize:vertical}#ptNative .pt-section-title{margin-top:22px;font-size:17px;color:#54258a}#ptNative .pt-field{margin:14px 0}#ptNative .pt-check{display:flex;align-items:center;gap:10px;margin:5px 0;padding:10px 0;border-bottom:1px solid #ece8f0;font-weight:500}#ptNative .pt-check input{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:#54258a}#ptNative .pt-control{border-bottom:1px solid #ece8f0;padding:10px 0}#ptNative .pt-control select{margin:7px 0 0}#ptNative .pt-actions button{flex:1 1 130px}#ptNative .pt-item button{width:100%;margin-top:6px}#ptNative .pt-detail-row{border-bottom:1px solid #eee7f2;padding:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}#ptNative .pt-detail-row b{display:block;color:#54258a;font-size:13px;margin-bottom:4px}#ptNative .pt-notice{background:#f4edf9;color:#452669;padding:12px;border-radius:10px;font-size:14px;line-height:1.5}#ptNative .pt-submit{margin-top:12px}#ptNative .pt-error{color:#a42a30;margin:10px 0;font-size:14px;line-height:1.45}#ptNative .pt-card h3{color:#54258a;font-size:17px;margin:16px 0 8px}#ptNative .pt-signature{margin:22px 0 12px;border:1px solid #e2d9eb;border-radius:13px;padding:13px;background:#faf8fc}
+#ptNative .pt-signature canvas{display:block;width:100%;height:clamp(155px,30vw,215px);border:1px dashed #9484aa;border-radius:10px;background:#fff;touch-action:none;cursor:crosshair;box-sizing:border-box}
+#ptNative .pt-signature .pt-actions{margin:8px 0}#ptNative .pt-signature .pt-actions button{width:auto;flex:0 1 auto}
+#ptNative .pt-signature .pt-check{align-items:flex-start;line-height:1.4;font-size:14px;border:0}#ptNative .pt-sig-state{color:#54258a;font-weight:600}
+#ptNative .pt-card button{max-width:100%}#ptNative .pt-status{font-size:14px;min-height:20px;color:#4f4561}#ptNative .pt-muted{font-size:14px;color:#62576c}
 </style>
 <script>
 (function(){
@@ -4864,7 +4868,7 @@ async function detail(id){
   if(!session)return;const g=++epoch,token=session.token;title();view.append(button('← Volver a permisos',()=>consult(),true));status('Cargando detalle…');window.scrollTo(0,0);
   try{const r=await window.SISO_ptDetalle(token,id);if(!active(g))return;if(!checkResponse(r))return;const p=r.permiso,card=node('section','pt-card');card.append(node('h2','',p.id),node('p','pt-notice',p.estado||'Sin estado'));
   for(const [label,key] of [['Planta / Proyecto','planta'],['Área / ubicación','ubicacion'],['Tipo de trabajo','tipo'],['Descripción','descripcion'],['Tipo de personal','personal'],['Empresa','empresa'],['Solicitante','solicitante'],['Responsable del área','responsable'],['Inicio previsto','inicio'],['Fin previsto','fin'],['Personal ejecutor','trabajadores'],['Peligros identificados','peligros'],['Medidas de control','controles'],['EPP','epp'],['Aprobación SISO','siso'],['Aprobación del área','area']])card.append(detailRow(label,p[key]));
-  view.append(card);const ver=node('section','pt-card');ver.append(node('h2','','Verificaciones ('+(r.verificaciones||[]).length+')'));if(!(r.verificaciones||[]).length)ver.append(node('p','pt-muted','No hay verificaciones registradas.'));for(const v of r.verificaciones||[]){const row=node('div','pt-detail-row');row.append(node('b','',v.etapa||'Verificación'),node('strong','',v.control),node('p','',v.resultado+(v.estado?' · '+v.estado:'')));if(v.verificadoPor)row.append(node('p','pt-muted','Verificado por: '+v.verificadoPor));if(v.observaciones)row.append(node('p','pt-muted',v.observaciones));ver.append(row);}view.append(ver,node('p','pt-notice','Consulta de controles. No es una autorización para iniciar trabajos.'));status('Detalle actualizado.');
+  view.append(card,firmasDetalle(r.firmas));const ver=node('section','pt-card');ver.append(node('h2','','Verificaciones ('+(r.verificaciones||[]).length+')'));if(!(r.verificaciones||[]).length)ver.append(node('p','pt-muted','No hay verificaciones registradas.'));for(const v of r.verificaciones||[]){const row=node('div','pt-detail-row');row.append(node('b','',v.etapa||'Verificación'),node('strong','',v.control),node('p','',v.resultado+(v.estado?' · '+v.estado:'')));if(v.verificadoPor)row.append(node('p','pt-muted','Verificado por: '+v.verificadoPor));if(v.observaciones)row.append(node('p','pt-muted',v.observaciones));ver.append(row);}view.append(ver,node('p','pt-notice','Consulta de controles. No es una autorización para iniciar trabajos.'));status('Detalle actualizado.');
   }catch(err){if(active(g))status(err.message);}
 }
 function field(parent,label,key,kind='text',options=[],max=160,placeholder=''){
@@ -4872,6 +4876,37 @@ function field(parent,label,key,kind='text',options=[],max=160,placeholder=''){
   if(kind==='select'){const ph=node('option','','Selecciona…');ph.value='';ph.disabled=true;ph.selected=true;el.append(ph);for(const value of options){const op=node('option','',value);op.value=value;el.append(op);}}
   else{if(kind!=='textarea')el.type=kind;else el.rows=3;if(!['date','time'].includes(kind))el.maxLength=max;if(placeholder)el.placeholder=placeholder;}
   wrap.append(lb,el);parent.append(wrap);return el;
+}
+function firmaSolicitud(form){
+  const box=node('section','pt-signature');box.append(node('h3','','Firma electrónica del solicitante'),node('p','pt-muted',session.usuario.nombre+' · '+session.usuario.correo),node('p','pt-muted','Firma con el dedo o el cursor dentro del recuadro.'));
+  const canvas=node('canvas');canvas.width=640;canvas.height=240;canvas.setAttribute('aria-label','Recuadro de firma manuscrita');canvas.setAttribute('role','img');
+  const ctx=canvas.getContext('2d');let trazos=[],stroke=null,pointer=null,total=0;
+  const hint=node('p','pt-muted','Sin firma');hint.setAttribute('aria-live','polite');
+  const label=node('label','pt-check');const acepta=node('input');acepta.type='checkbox';acepta.required=true;
+  label.append(acepta,node('span','','Confirmo que esta es mi firma y que los datos y controles declarados corresponden a esta solicitud. Entiendo que no autoriza iniciar trabajos.'));
+  function draw(){
+    if(!ctx)return;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#3f275c';ctx.fillStyle='#3f275c';ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';
+    for(const line of trazos){if(!line.length)continue;ctx.beginPath();ctx.moveTo(line[0][0]*.64,line[0][1]*.24);if(line.length===1){ctx.arc(line[0][0]*.64,line[0][1]*.24,1.5,0,Math.PI*2);ctx.fill();}else{for(const p of line.slice(1))ctx.lineTo(p[0]*.64,p[1]*.24);ctx.stroke();}}
+  }
+  function point(e){const rect=canvas.getBoundingClientRect(),clamp=n=>Math.max(0,Math.min(1000,Math.round(n)));return [clamp((e.clientX-rect.left)*1000/rect.width),clamp((e.clientY-rect.top)*1000/rect.height)];}
+  function add(e){if(!stroke||total>=3000||stroke.length>=1500)return;const p=point(e),last=stroke[stroke.length-1];if(last&&Math.hypot(p[0]-last[0],p[1]-last[1])<3)return;stroke.push(p);total++;}
+  canvas.addEventListener('pointerdown',e=>{if(pointer!==null||e.button!==0||trazos.length>=40||total>=3000)return;e.preventDefault();pointer=e.pointerId;stroke=[];trazos.push(stroke);acepta.checked=false;canvas.setPointerCapture(pointer);add(e);draw();hint.textContent='Firma dibujada. Confirma la declaración.';});
+  canvas.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;e.preventDefault();add(e);draw();});
+  function finish(e){if(e.pointerId!==pointer)return;if(e.type==='pointerup')add(e);stroke=null;pointer=null;draw();}
+  canvas.addEventListener('pointerup',finish);canvas.addEventListener('pointercancel',finish);canvas.addEventListener('lostpointercapture',finish);
+  const controls=node('div','pt-actions');controls.append(button('Borrar firma',()=>{trazos=[];stroke=null;pointer=null;total=0;acepta.checked=false;draw();hint.textContent='Sin firma';},true));
+  box.append(canvas,hint,controls,label);form.append(box);
+  form.addEventListener('input',e=>{if(e.target!==acepta&&acepta.checked){acepta.checked=false;hint.textContent='La solicitud cambió. Confirma nuevamente la declaración.';}});
+  return {box,value(){return {acepta:acepta.checked,trazos:trazos.map(t=>t.map(p=>p.slice()))};},valid(){let pts=trazos.flat(),dist=trazos.reduce((a,t)=>a+t.reduce((b,p,i)=>b+(i?Math.hypot(p[0]-t[i-1][0],p[1]-t[i-1][1]):0),0),0);return !!ctx&&pointer===null&&acepta.checked&&pts.length>=6&&dist>=100&&Math.max(...pts.map(p=>p[0]))-Math.min(...pts.map(p=>p[0]))>=35&&Math.max(...pts.map(p=>p[1]))-Math.min(...pts.map(p=>p[1]))>=20;}};
+}
+function firmasDetalle(firmas){
+  const card=node('section','pt-card');card.append(node('h2','','Firmas electrónicas'));
+  for(const [key,label] of [['SOLICITANTE','Solicitante'],['AREA','Responsable del área'],['SISO','SISO']]){
+    const info=firmas?.[key],row=node('div','pt-detail-row');row.append(node('b','',label),node('div','pt-sig-state',info?.estado||'Sin firma'));
+    if(info?.estado==='REGISTRADA'){const date=new Date(info.fecha);row.append(node('div','',info.nombre||'—'),node('p','pt-muted',Number.isFinite(date.getTime())?date.toLocaleString('es-PA',{timeZone:'America/Panama'}):'Fecha no disponible'));}
+    card.append(row);
+  }
+  card.append(node('p','pt-muted','La firma del solicitante no constituye aprobación del permiso.'));return card;
 }
 async function newRequest(){
   if(!session?.usuario?.puedeSolicitar)return;const g=++epoch,token=session.token;title();const back=button('← Volver a permisos',()=>consult(),true);view.append(back);status('Cargando formulario…');window.scrollTo(0,0);
@@ -4886,14 +4921,16 @@ async function newRequest(){
   const answers=new Map(),selected=()=>Object.keys(ch).filter(t=>ch[t].checked);
   function renderChecks(){checks.replaceChildren();const groups=[['Verificación general','ptVerificacion'],...selected().map(t=>[t,c.tipos[t]])];for(const [label,gp] of groups){checks.append(node('h3','',label));for(const control of c.grupos[gp]||[]){const key=gp+'|'+control,row=node('div','pt-control'),lab=node('label','',control),sel=node('select');sel.required=true;sel.id='ptCheck'+checks.children.length;lab.htmlFor=sel.id;for(const [value,text] of [['','Selecciona resultado'],['SÍ','Sí — verificado'],['NO','No — pendiente / no conforme']]){const opt=node('option','',text);opt.value=value;sel.append(opt);}sel.value=answers.get(key)||'';sel.onchange=()=>answers.set(key,sel.value);row.append(lab,sel);checks.append(row);}}}
   Object.values(ch).forEach(cb=>cb.onchange=renderChecks);renderChecks();
+  const signature=firmaSolicitud(form);
   const error=node('p','pt-error','');error.setAttribute('role','alert');const submit=node('button','pt-submit','Registrar solicitud');submit.type='submit';form.append(error,submit);view.append(form);
-  const canWrite=r.escrituras===true&&r.responsables.length>0;submit.disabled=!canWrite;status(canWrite?'Completa la solicitud.':'Guardado no disponible en esta sesión.');if(!canWrite)error.textContent='No hay responsables disponibles o el servidor mantiene los guardados deshabilitados.';
+  const canWrite=r.escrituras===true&&r.responsables.length>0&&r.firmaRequerida===true;submit.disabled=!canWrite;status(canWrite?'Completa la solicitud.':'Guardado no disponible en esta sesión.');if(!canWrite)error.textContent='No hay responsables disponibles o el servidor de firmas todavía no está habilitado.';
   const solicitudId=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');let sending=false;
   form.onsubmit=async e=>{e.preventDefault();if(sending||!active(g)||!canWrite)return;error.textContent='';const tiposTrabajo=selected();if(!tiposTrabajo.length){error.textContent='Selecciona al menos un tipo de trabajo.';tipos.scrollIntoView({block:'center'});return;}
     const datos=Object.fromEntries(Object.entries(f).map(([key,el])=>[key,el.value.trim()]));datos.tiposTrabajo=tiposTrabajo;const inicio=new Date(datos.fechaInicio+'T'+datos.horaInicio+':00-05:00'),fin=new Date(datos.fechaFin+'T'+datos.horaFin+':00-05:00');if(!(fin>inicio&&fin>new Date())){error.textContent='Revisa fechas y horas. El fin debe ser posterior al inicio y al momento actual.';return;}
     datos.verificaciones=['ptVerificacion',...tiposTrabajo.map(t=>c.tipos[t])].flatMap(gp=>c.grupos[gp].map(control=>({tipo:gp,control,resultado:answers.get(gp+'|'+control)||''})));
     if(datos.verificaciones.some(v=>!v.resultado)){error.textContent='Indica el resultado de todas las verificaciones.';return;}
-    if(!confirm('¿Registrar esta solicitud en el sistema? Quedará PENDIENTE DE APROBACIÓN y no autoriza trabajos.'))return;
+    if(!signature.valid()){error.textContent='Dibuja tu firma completa y confirma la declaración.';signature.box.scrollIntoView({block:'center'});return;}datos.firma=signature.value();
+    if(!confirm('¿Registrar esta solicitud firmada? Quedará PENDIENTE DE APROBACIÓN y no autoriza trabajos.'))return;
     sending=true;submit.disabled=true;back.disabled=true;status('Registrando solicitud…');error.textContent='';
     try{const result=await window.SISO_ptGuardar(token,datos,solicitudId);if(!active(g))return;if(!checkResponse(result))return;if(!/^PT-\d{4}-\d{4,}$/.test(String(result.idPermiso||'')))throw Error('No se recibió el número de permiso.');await consult('Solicitud '+result.idPermiso+' registrada. Pendiente de aprobación.');window.scrollTo(0,0);}
     catch(err){if(active(g)){error.textContent=(err.message||'No se pudo confirmar el registro.')+' Revisa Mis permisos antes de volver a enviar.';status('No se confirmó el registro.');}}
