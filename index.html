@@ -227,7 +227,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
     ["CEPP_procesarFactura",2],["CEPP_prevalidarConfirmacion",3],
     ["CEPP_confirmarCompraHistorica",3]
   ]);
-  const permitidos = new Set(["ptSolicitarCodigo","ptVerificarCodigo","ptConsultar","ptCerrar","ptOpciones","ptDetalle","ptGuardar","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
+  const permitidos = new Set(["ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
   async function pedir(accion,datos,maxMs=25000) {
     if (!permitidos.has(accion)) throw new Error("Operación no autorizada.");
     const body=JSON.stringify({accion,...datos});
@@ -244,7 +244,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
       r=await response.json();
       if(!r||typeof r.ok!=="boolean")throw new Error("Respuesta no válida.");
     } catch {
-      throw new Error(accion==="guardarReporte"||accion==="guardarGestionSA"||operacionesEPP.has(accion)?sinConfirmar:"No se pudo conectar con el sistema. Comprueba tu conexión.");
+      throw new Error(accion==="ptGuardarPublico"||accion==="guardarReporte"||accion==="guardarGestionSA"||operacionesEPP.has(accion)?sinConfirmar:"No se pudo conectar con el sistema. Comprueba tu conexión.");
     } finally {clearTimeout(timer);}
     return r;
   }
