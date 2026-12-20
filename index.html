@@ -4883,7 +4883,7 @@ async function detail(id){
 }
 function renderRevisionSiso(r,token,id,g){
   const plan=r.revisionSiso,card=node('section','pt-card');card.append(node('h2','','Validación independiente SISO'));
-  if(!plan?.habilitada){card.append(node('p','pt-notice',plan?.motivo||'Validación no disponible en esta versión.'));view.append(card);return;}
+  if(!plan?.habilitada){card.append(node('p','pt-notice',plan?.motivo||'Validación no disponible en esta versión.'));if(plan?.motivo==='Los permisos de prueba no se pueden validar.'&&session){card.append(node('p','pt-muted','Puedes ensayar el procedimiento sin guardar datos ni enviar correos.'),button('Simular revisión y firmas',()=>renderPtSimulacion(r,card,g),true));}view.append(card);return;}
   if(!Array.isArray(plan.controles)||!plan.controles.length||!/^[a-f0-9]{64}$/.test(plan.version||'')){card.append(node('p','pt-error','No se pudieron verificar los controles.'));view.append(card);return;}
   card.append(node('p','pt-notice','Verifica presencialmente cada control antes de registrar. Una declaración del solicitante no sustituye tu revisión. Registrar esta validación no aprueba ni autoriza el trabajo.'));
   const form=node('form'),fields=[];
@@ -4909,6 +4909,55 @@ function renderRevisionSiso(r,token,id,g){
     try{const x=await window.SISO_ptValidarSISO(token,id,plan.version,controles,true);if(!active(g))return;if(!x.ok){if(x.codigo==='SESION_REQUERIDA'){login(x.mensaje);return;}error.textContent=x.mensaje||'No se registraron los controles.';submit.disabled=false;sending=false;return;}await detail(id);if(view?.isConnected)status('Validación SISO registrada. El permiso sigue pendiente de aprobación.');}catch(err){if(active(g)){error.textContent='No se pudo confirmar el guardado. Vuelve al detalle y revisa los resultados antes de repetir.';}}
   };
 }
+
+// Simulación aislada. No usa servicios, almacenamiento, enlaces, ni rutas de escritura.
+function renderPtSimulacion(r,card,g){
+  if(!active(g)||!session||r.revisionSiso?.motivo!=='Los permisos de prueba no se pueden validar.')return;
+  const controles=(r.verificaciones||[]).filter(v=>String(v.etapa||'').trim().toUpperCase()==='SOLICITUD');
+  const aviso='SIMULACIÓN · NO AUTORIZA TRABAJOS';
+  let sisoFirmado=false,areaFirmada=false,conformes=false,total=0;
+  function encabezado(t){
+    card.replaceChildren(node('h2','','Simulación de permiso de trabajo'),node('p','pt-notice',aviso),node('p','pt-muted','Permiso de referencia: '+r.permiso.id+' · Los resultados y las firmas de ensayo se descartan al salir. No se guardan registros ni se envían correos.'),node('h3','',t));
+  }
+  function terminar(texto){
+    if(!active(g))return;encabezado('Resultado del ensayo');
+    card.append(node('p','pt-notice',texto),detailRow('Controles simulados',String(total)),detailRow('Revisión SISO',conformes?'Conformes (simulación)':'No conformes (simulación)'),detailRow('Firma SISO',sisoFirmado?'Ensayada':'No ensayada'),detailRow('Firma del jefe de área',areaFirmada?'Ensayada':'No ensayada'),button('Repetir simulación',()=>renderPtSimulacion(r,card,g),true),button('Volver al detalle',()=>detail(r.permiso.id),true));
+    card.scrollIntoView({block:'start',behavior:'smooth'});
+  }
+  function firmar(rol,alFinal){
+    if(!active(g))return;encabezado('Firma de ensayo — '+rol);
+    const form=node('form');
+    const nombre=node('input');nombre.type='text';nombre.value=rol==='SISO'?'Inspector SISO de prueba':'Jefe de área de prueba';
+    const lbl=node('label','', 'Identidad ficticia del ejercicio');nombre.id='ptSimNombre';lbl.htmlFor=nombre.id;nombre.readOnly=true;form.append(lbl,nombre);
+    form.append(node('p','pt-muted','Dibuja un trazo de ensayo, no tu firma personal.'));
+    const sig=firmaSolicitud(form,nombre,{titulo:'Firma de ensayo — '+rol,identidad:'Identidad ficticia del ejercicio',consentimiento:'Confirmo que este trazo es solo una simulación y no constituye una aprobación o firma real.'});
+    const error=node('p','pt-error','');error.setAttribute('role','alert');
+    const send=node('button','pt-submit','Confirmar firma de ensayo');send.type='submit';form.append(error,send);
+    form.onsubmit=e=>{e.preventDefault();if(!active(g)||!session)return;if(!sig.valid()){error.textContent='Dibuja un trazo de ensayo y confirma la declaración.';return;}alFinal();};
+    card.append(form,button('Cancelar simulación',()=>detail(r.permiso.id),true));card.scrollIntoView({block:'start',behavior:'smooth'});
+  }
+  encabezado('1. Revisión independiente SISO (ensayo)');
+  if(!controles.length){card.append(node('p','pt-error','Este permiso no tiene controles de solicitud para ensayar.'),button('Volver al detalle',()=>detail(r.permiso.id),true));return;}
+  const form=node('form'),fields=[];
+  card.append(node('p','pt-muted','Marca cada resultado de ensayo. Una no conformidad impedirá avanzar a las firmas. Puedes cargar valores ficticios para practicar sin afirmar que inspeccionaste un área real.'));
+  const ejemplo=button('Cargar resultados de ejemplo',()=>{for(const f of fields){f.sel.value='CONFORME';f.obs.value='';f.obs.required=false;}},true);card.append(ejemplo);
+  for(const [i,v] of controles.entries()){
+    const row=node('div','pt-control'),label=node('label','',String(v.control||'Control de seguridad')),sel=node('select'),obs=node('textarea');
+    sel.id='ptSimControl'+i;label.htmlFor=sel.id;sel.required=true;
+    row.append(label,node('p','pt-muted','Declaración original (consulta): '+String(v.resultado||'Sin dato')));
+    for(const [value,txt] of [['','Selecciona resultado simulado'],['CONFORME','Conforme (ensayo)'],['NO CONFORME','No conforme (ensayo)']]){const opt=node('option','',txt);opt.value=value;sel.append(opt);}
+    const ol=node('label','','Observación de ensayo');obs.id='ptSimObs'+i;ol.htmlFor=obs.id;obs.rows=2;obs.maxLength=1000;obs.placeholder='Justificación si no es conforme';sel.onchange=()=>obs.required=sel.value==='NO CONFORME';
+    row.append(sel,ol,obs);form.append(row);fields.push({sel,obs});
+  }
+  const error=node('p','pt-error','');error.setAttribute('role','alert');const send=node('button','pt-submit','Continuar simulación');send.type='submit';form.append(error,send);card.append(form,button('Cancelar simulación',()=>detail(r.permiso.id),true));
+  form.onsubmit=e=>{e.preventDefault();if(!active(g)||!session)return;if(fields.some(f=>!['CONFORME','NO CONFORME'].includes(f.sel.value)||(f.sel.value==='NO CONFORME'&&!f.obs.value.trim()))){error.textContent='Completa todos los controles y justifica las no conformidades.';return;}
+    total=fields.length;conformes=fields.every(f=>f.sel.value==='CONFORME');
+    if(!conformes){terminar('Ensayo bloqueado por controles no conformes. No se puede continuar a las firmas.');return;}
+    firmar('SISO',()=>{sisoFirmado=true;firmar('Jefe de área',()=>{areaFirmada=true;terminar('Simulación completada: los controles y ambas firmas de ensayo se verificaron localmente. NO VÁLIDO PARA TRABAJAR.');});});
+  };
+  card.scrollIntoView({block:'start',behavior:'smooth'});
+}
+
 async function areaReview(enlace){
   clear();const g=++epoch;title();status('Cargando permiso asignado…');
   try{const r=await window.SISO_ptAreaDetalle(enlace);if(!active(g))return;if(!r.ok)throw Error(r.mensaje||'Enlace no disponible.');renderDetail(r);status('Revisión del jefe del área');view.append(node('p','pt-notice','La revisión está disponible sin contraseña. La aprobación con firma se habilitará después de finalizar los controles SISO. Este permiso no autoriza trabajos.'));}
@@ -4920,13 +4969,13 @@ function field(parent,label,key,kind='text',options=[],max=160,placeholder=''){
   else{if(kind!=='textarea')el.type=kind;else el.rows=3;if(!['date','time'].includes(kind))el.maxLength=max;if(placeholder)el.placeholder=placeholder;}
   wrap.append(lb,el);parent.append(wrap);return el;
 }
-function firmaSolicitud(form,nombre){
-  const box=node('section','pt-signature'),identidad=node('p','pt-muted','Nombre declarado por el solicitante');box.append(node('h3','','Firma electrónica del solicitante'),identidad,node('p','pt-muted','Firma con el dedo o el cursor dentro del recuadro.'));nombre.addEventListener('input',()=>{identidad.textContent=nombre.value.trim()||'Nombre declarado por el solicitante';});
+function firmaSolicitud(form,nombre,opciones={}){
+  const identidadBase=opciones.identidad||'Nombre declarado por el solicitante';const box=node('section','pt-signature'),identidad=node('p','pt-muted',nombre.value.trim()||identidadBase);box.append(node('h3','',opciones.titulo||'Firma electrónica del solicitante'),identidad,node('p','pt-muted','Firma con el dedo o el cursor dentro del recuadro.'));nombre.addEventListener('input',()=>{identidad.textContent=nombre.value.trim()||identidadBase;});
   const canvas=node('canvas');canvas.width=640;canvas.height=240;canvas.setAttribute('aria-label','Recuadro de firma manuscrita');canvas.setAttribute('role','img');
   const ctx=canvas.getContext('2d');let trazos=[],stroke=null,pointer=null,total=0;
   const hint=node('p','pt-muted','Sin firma');hint.setAttribute('aria-live','polite');
   const label=node('label','pt-check');const acepta=node('input');acepta.type='checkbox';acepta.required=true;
-  label.append(acepta,node('span','','Confirmo que esta es mi firma y que los datos y controles declarados corresponden a esta solicitud. Entiendo que no autoriza iniciar trabajos.'));
+  label.append(acepta,node('span','',opciones.consentimiento||'Confirmo que esta es mi firma y que los datos y controles declarados corresponden a esta solicitud. Entiendo que no autoriza iniciar trabajos.'));
   function draw(){
     if(!ctx)return;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#3f275c';ctx.fillStyle='#3f275c';ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';
     for(const line of trazos){if(!line.length)continue;ctx.beginPath();ctx.moveTo(line[0][0]*.64,line[0][1]*.24);if(line.length===1){ctx.arc(line[0][0]*.64,line[0][1]*.24,1.5,0,Math.PI*2);ctx.fill();}else{for(const p of line.slice(1))ctx.lineTo(p[0]*.64,p[1]*.24);ctx.stroke();}}
