@@ -4826,7 +4826,7 @@ return;
 #ptNative form button{width:100%}#ptNative .pt-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 #ptNative .pt-item{border-top:1px solid #ece8f0;padding:12px 0;overflow-wrap:anywhere}#ptNative .pt-item strong{display:block;color:#54258a}
 #ptNative select,#ptNative textarea{display:block;width:100%;box-sizing:border-box;border:1px solid #cbc3d4;border-radius:9px;padding:12px;font-size:16px;margin:8px 0 16px;min-height:46px;background:white;color:#222}#ptNative textarea{min-height:90px;resize:vertical}#ptNative .pt-section-title{margin-top:22px;font-size:17px;color:#54258a}#ptNative .pt-field{margin:14px 0}#ptNative .pt-check{display:flex;align-items:center;gap:10px;margin:5px 0;padding:10px 0;border-bottom:1px solid #ece8f0;font-weight:500}#ptNative .pt-check input{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:#54258a}#ptNative .pt-control{border-bottom:1px solid #ece8f0;padding:10px 0}#ptNative .pt-control select{margin:7px 0 0}#ptNative .pt-actions button{flex:1 1 130px}#ptNative .pt-item button{width:100%;margin-top:6px}#ptNative .pt-detail-row{border-bottom:1px solid #eee7f2;padding:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}#ptNative .pt-detail-row b{display:block;color:#54258a;font-size:13px;margin-bottom:4px}#ptNative .pt-notice{background:#f4edf9;color:#452669;padding:12px;border-radius:10px;font-size:14px;line-height:1.5}#ptNative .pt-submit{margin-top:12px}#ptNative .pt-error{color:#a42a30;margin:10px 0;font-size:14px;line-height:1.45}#ptNative .pt-card h3{color:#54258a;font-size:17px;margin:16px 0 8px}#ptNative .pt-signature{margin:22px 0 12px;border:1px solid #e2d9eb;border-radius:13px;padding:13px;background:#faf8fc}
-#ptNative .pt-signature canvas{display:block;width:100%;height:clamp(155px,30vw,215px);border:1px dashed #9484aa;border-radius:10px;background:#fff;touch-action:none;cursor:crosshair;box-sizing:border-box}
+#ptNative .pt-signature canvas{display:block;width:100%;height:clamp(190px,42vw,260px);border:1px dashed #9484aa;border-radius:10px;background:#fff;touch-action:none!important;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair;box-sizing:border-box}
 #ptNative .pt-signature .pt-actions{margin:8px 0}#ptNative .pt-signature .pt-actions button{width:auto;flex:0 1 auto}
 #ptNative .pt-signature .pt-check{align-items:flex-start;line-height:1.4;font-size:14px;border:0}#ptNative .pt-sig-state{color:#54258a;font-weight:600}
 #ptNative .pt-card button{max-width:100%}#ptNative .pt-status{font-size:14px;min-height:20px;color:#4f4561}#ptNative .pt-muted{font-size:14px;color:#62576c}
@@ -4970,9 +4970,9 @@ function field(parent,label,key,kind='text',options=[],max=160,placeholder=''){
   wrap.append(lb,el);parent.append(wrap);return el;
 }
 function firmaSolicitud(form,nombre,opciones={}){
-  const identidadBase=opciones.identidad||'Nombre declarado por el solicitante';const box=node('section','pt-signature'),identidad=node('p','pt-muted',nombre.value.trim()||identidadBase);box.append(node('h3','',opciones.titulo||'Firma electrónica del solicitante'),identidad,node('p','pt-muted','Firma con el dedo o el cursor dentro del recuadro.'));nombre.addEventListener('input',()=>{identidad.textContent=nombre.value.trim()||identidadBase;});
+  const identidadBase=opciones.identidad||'Nombre declarado por el solicitante';const box=node('section','pt-signature'),identidad=node('p','pt-muted',nombre.value.trim()||identidadBase);box.append(node('h3','',opciones.titulo||'Firma electrónica del solicitante'),identidad,node('p','pt-muted','Firma dentro del recuadro. La pantalla permanece fija mientras dibujas.'));nombre.addEventListener('input',()=>{identidad.textContent=nombre.value.trim()||identidadBase;});
   const canvas=node('canvas');canvas.width=640;canvas.height=240;canvas.setAttribute('aria-label','Recuadro de firma manuscrita');canvas.setAttribute('role','img');
-  const ctx=canvas.getContext('2d');let trazos=[],stroke=null,pointer=null,total=0;
+  const ctx=canvas.getContext('2d');let trazos=[],stroke=null,pointer=null,total=0,scrollLock=null;
   const hint=node('p','pt-muted','Sin firma');hint.setAttribute('aria-live','polite');
   const label=node('label','pt-check');const acepta=node('input');acepta.type='checkbox';acepta.required=true;
   label.append(acepta,node('span','',opciones.consentimiento||'Confirmo que esta es mi firma y que los datos y controles declarados corresponden a esta solicitud. Entiendo que no autoriza iniciar trabajos.'));
@@ -4982,11 +4982,53 @@ function firmaSolicitud(form,nombre,opciones={}){
   }
   function point(e){const rect=canvas.getBoundingClientRect(),clamp=n=>Math.max(0,Math.min(1000,Math.round(n)));return [clamp((e.clientX-rect.left)*1000/rect.width),clamp((e.clientY-rect.top)*1000/rect.height)];}
   function add(e){if(!stroke||total>=3000||stroke.length>=1500)return;const p=point(e),last=stroke[stroke.length-1];if(last&&Math.hypot(p[0]-last[0],p[1]-last[1])<3)return;stroke.push(p);total++;}
-  canvas.addEventListener('pointerdown',e=>{if(pointer!==null||e.button!==0||trazos.length>=40||total>=3000)return;e.preventDefault();pointer=e.pointerId;stroke=[];trazos.push(stroke);acepta.checked=false;canvas.setPointerCapture(pointer);add(e);draw();hint.textContent='Firma dibujada. Confirma la declaración.';});
-  canvas.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;e.preventDefault();add(e);draw();});
-  function finish(e){if(e.pointerId!==pointer)return;if(e.type==='pointerup')add(e);stroke=null;pointer=null;draw();}
+  // iOS: impedir el desplazamiento nativo mediante eventos táctiles no pasivos.
+  // Congelar la página conservando su posición; liberar siempre al terminar el trazo.
+  function unlockScroll(){
+    if(!scrollLock)return;
+    const saved=scrollLock;scrollLock=null;
+    saved.observer?.disconnect();
+    for(const [el,prop,value,priority] of saved.styles){if(value)el.style.setProperty(prop,value,priority);else el.style.removeProperty(prop);}
+    // La restauración debe ser inmediata, incluso si el sitio activa desplazamiento suave.
+    window.scrollTo(saved.x,saved.y);
+    if(saved.bodyX||saved.bodyY){document.body.scrollLeft=saved.bodyX;document.body.scrollTop=saved.bodyY;}
+    window.removeEventListener('pagehide',abortStroke);window.removeEventListener('blur',abortStroke);
+    document.removeEventListener('visibilitychange',hiddenStroke);
+  }
+  function lockScroll(){
+    if(scrollLock)return;
+    const root=document.documentElement,body=document.body;
+    const x=window.scrollX||0,y=window.scrollY||0,styles=[];
+    const saved={x,y,bodyX:body.scrollLeft,bodyY:body.scrollTop,styles,observer:null};scrollLock=saved;
+    const set=(el,prop,value)=>{styles.push([el,prop,el.style.getPropertyValue(prop),el.style.getPropertyPriority(prop)]);el.style.setProperty(prop,value,'important');};
+    set(root,'overflow','hidden');set(root,'overscroll-behavior','none');set(root,'scroll-behavior','auto');
+    set(body,'position','fixed');set(body,'top',(-y-saved.bodyY)+'px');set(body,'left',(-x-saved.bodyX)+'px');set(body,'width','100%');
+    set(body,'overflow','hidden');set(body,'overscroll-behavior','none');
+    // Recuperar la navegación si se cierra el formulario o la app durante la firma.
+    if(typeof MutationObserver!=='undefined'){saved.observer=new MutationObserver(()=>{if(!canvas.isConnected)abortStroke();});saved.observer.observe(body,{childList:true,subtree:true});}
+    window.addEventListener('pagehide',abortStroke);window.addEventListener('blur',abortStroke);
+    document.addEventListener('visibilitychange',hiddenStroke);
+  }
+  function stopStroke(p){if(pointer===null)return;if(p)add(p);stroke=null;pointer=null;unlockScroll();draw();}
+  function abortStroke(){stopStroke();}
+  function hiddenStroke(){if(document.hidden)abortStroke();}
+  function beginStroke(key,p,freeze){
+    if(pointer!==null||trazos.length>=40||total>=3000)return false;
+    if(freeze)lockScroll();
+    pointer=key;stroke=[];trazos.push(stroke);acepta.checked=false;add(p);draw();hint.textContent='Firma dibujada. Confirma la declaración.';return true;
+  }
+  // En móviles se usa el canal táctil directo; mouse y lápiz conservan pointer events.
+  const prevent=e=>{if(e.cancelable)e.preventDefault();};
+  const touchFor=e=>Array.from(e.changedTouches||[]).find(t=>'t'+t.identifier===pointer);
+  canvas.addEventListener('touchstart',e=>{prevent(e);const t=e.changedTouches[0];if(t)beginStroke('t'+t.identifier,t,true);},{passive:false});
+  canvas.addEventListener('touchmove',e=>{prevent(e);const t=touchFor(e);if(t){add(t);draw();}},{passive:false});
+  canvas.addEventListener('touchend',e=>{prevent(e);const t=touchFor(e);if(t)stopStroke(t);},{passive:false});
+  canvas.addEventListener('touchcancel',e=>{prevent(e);if(touchFor(e)||String(pointer).startsWith('t'))abortStroke();},{passive:false});
+  canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button!==0)return;prevent(e);if(beginStroke('p'+e.pointerId,e,false)){try{canvas.setPointerCapture(e.pointerId);}catch{}}});
+  canvas.addEventListener('pointermove',e=>{if('p'+e.pointerId!==pointer)return;prevent(e);add(e);draw();});
+  function finish(e){if('p'+e.pointerId!==pointer)return;stopStroke(e.type==='pointerup'?e:null);}
   canvas.addEventListener('pointerup',finish);canvas.addEventListener('pointercancel',finish);canvas.addEventListener('lostpointercapture',finish);
-  const controls=node('div','pt-actions');controls.append(button('Borrar firma',()=>{trazos=[];stroke=null;pointer=null;total=0;acepta.checked=false;draw();hint.textContent='Sin firma';},true));
+  const controls=node('div','pt-actions');controls.append(button('Borrar firma',()=>{abortStroke();trazos=[];stroke=null;pointer=null;total=0;acepta.checked=false;draw();hint.textContent='Sin firma';},true));
   box.append(canvas,hint,controls,label);form.append(box);
   form.addEventListener('input',e=>{if(e.target!==acepta&&acepta.checked){acepta.checked=false;hint.textContent='La solicitud cambió. Confirma nuevamente la declaración.';}});
   return {box,value(){return {acepta:acepta.checked,trazos:trazos.map(t=>t.map(p=>p.slice()))};},valid(){let pts=trazos.flat(),dist=trazos.reduce((a,t)=>a+t.reduce((b,p,i)=>b+(i?Math.hypot(p[0]-t[i-1][0],p[1]-t[i-1][1]):0),0),0);return !!ctx&&pointer===null&&acepta.checked&&pts.length>=6&&dist>=100&&Math.max(...pts.map(p=>p[0]))-Math.min(...pts.map(p=>p[0]))>=35&&Math.max(...pts.map(p=>p[1]))-Math.min(...pts.map(p=>p[1]))>=20;}};
