@@ -227,7 +227,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
     ["CEPP_procesarFactura",2],["CEPP_prevalidarConfirmacion",3],
     ["CEPP_confirmarCompraHistorica",3]
   ]);
-  const permitidos = new Set(["ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
+  const permitidos = new Set(["ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","ptValidarSISO","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
   async function pedir(accion,datos,maxMs=25000) {
     if (!permitidos.has(accion)) throw new Error("Operación no autorizada.");
     const body=JSON.stringify({accion,...datos});
@@ -244,7 +244,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
       r=await response.json();
       if(!r||typeof r.ok!=="boolean")throw new Error("Respuesta no válida.");
     } catch {
-      throw new Error(accion==="ptGuardarPublico"||accion==="guardarReporte"||accion==="guardarGestionSA"||operacionesEPP.has(accion)?sinConfirmar:"No se pudo conectar con el sistema. Comprueba tu conexión.");
+      throw new Error(accion==="ptValidarSISO"||accion==="ptGuardarPublico"||accion==="guardarReporte"||accion==="guardarGestionSA"||operacionesEPP.has(accion)?sinConfirmar:"No se pudo conectar con el sistema. Comprueba tu conexión.");
     } finally {clearTimeout(timer);}
     return r;
   }
@@ -285,6 +285,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
   window.SISO_ptGuardarPublico=(formulario,datos)=>pedir("ptGuardarPublico",{formulario,datos},90000);
   window.SISO_ptAreaEnlace=(token,id)=>pedir("ptAreaEnlace",{token,id},30000);
   window.SISO_ptAreaDetalle=enlace=>pedir("ptAreaDetalle",{enlace},30000);
+  window.SISO_ptValidarSISO=(token,id,version,controles,confirma)=>pedir("ptValidarSISO",{token,id,version,controles,confirma},90000);
   window.SISO_leerDashboardInicio=()=>pedir("pwaIndicadoresInicio",{},20000);
   window.SISO_dashboardEntrar=pin=>pedir("saIniciarGestion",{pin},20000);
   window.SISO_leerDashboard=token=>pedir("pwaIndicadores",{token},25000);
@@ -4872,13 +4873,41 @@ function renderDetail(r){
 }
 async function detail(id){
   if(!session)return;const g=++epoch,token=session.token;title();view.append(button('← Volver a permisos',()=>consult(),true));status('Cargando detalle…');window.scrollTo(0,0);
-  try{const r=await window.SISO_ptDetalle(token,id);if(!active(g))return;if(!checkResponse(r))return;renderDetail(r);status('Detalle actualizado.');
+  try{const r=await window.SISO_ptDetalle(token,id);if(!active(g))return;if(!checkResponse(r))return;renderDetail(r);renderRevisionSiso(r,token,id,g);status('Detalle actualizado.');
     if(r.permiso.estado==='PENDIENTE DE APROBACIÓN'){
       const share=node('section','pt-card');share.append(node('h2','','Revisión del jefe del área'),node('p','pt-muted','Genera un enlace privado de este permiso para '+r.permiso.responsable+'. Vence en 24 horas. El jefe no necesita contraseña.'));const result=node('div');
       const btn=button('Generar enlace de revisión',async()=>{if(!confirm('Generar un nuevo enlace invalida el enlace anterior de este permiso. ¿Continuar?'))return;btn.disabled=true;result.replaceChildren();try{const x=await window.SISO_ptAreaEnlace(token,id);if(!active(g))return;if(!checkResponse(x))return;if(!/^PT-\\d{4}-\\d{4,}\\.[a-f0-9]{64}$/.test(x.enlace))throw Error('Enlace no disponible.');const url=location.origin+location.pathname+'#pt-area='+x.enlace,link=node('input');link.type='text';link.readOnly=true;link.value=url;link.setAttribute('aria-label','Enlace privado del jefe');result.append(link,button('Copiar enlace',async()=>{try{await navigator.clipboard.writeText(url);status('Enlace copiado. Compártelo solo con el jefe asignado.');}catch{link.focus();link.select();status('Selecciona y copia el enlace.');}},true),node('p','pt-muted','Compártelo únicamente con el responsable asignado. No se envían correos automáticamente.'));}catch(e){if(active(g))status(e.message);}finally{if(active(g))btn.disabled=false;}});
       share.append(btn,result);view.insertBefore(share,view.children[view.children.length-2]||null);
     }
   }catch(err){if(active(g))status(err.message);}
+}
+function renderRevisionSiso(r,token,id,g){
+  const plan=r.revisionSiso,card=node('section','pt-card');card.append(node('h2','','Validación independiente SISO'));
+  if(!plan?.habilitada){card.append(node('p','pt-notice',plan?.motivo||'Validación no disponible en esta versión.'));view.append(card);return;}
+  if(!Array.isArray(plan.controles)||!plan.controles.length||!/^[a-f0-9]{64}$/.test(plan.version||'')){card.append(node('p','pt-error','No se pudieron verificar los controles.'));view.append(card);return;}
+  card.append(node('p','pt-notice','Verifica presencialmente cada control antes de registrar. Una declaración del solicitante no sustituye tu revisión. Registrar esta validación no aprueba ni autoriza el trabajo.'));
+  const form=node('form'),fields=[];
+  for(const [i,c] of plan.controles.entries()){
+    const row=node('div','pt-control'),label=node('label','',c.control),sel=node('select'),obs=node('textarea');
+    sel.id='ptSisoResultado'+i;label.htmlFor=sel.id;sel.required=true;
+    row.append(label,node('p','pt-muted','Declarado por solicitante: '+(c.declarado==='SÍ'?'Sí':'No')+(c.critico==='SÍ'?' · Control crítico':'')));
+    for(const [value,txt] of [['','Selecciona tu resultado'],['CONFORME','Conforme — verificado'],['NO CONFORME','No conforme — requiere corrección']]){const o=node('option','',txt);o.value=value;sel.append(o);}
+    const ol=node('label','','Observaciones');obs.id='ptSisoObservacion'+i;ol.htmlFor=obs.id;obs.maxLength=1000;obs.rows=2;obs.placeholder='Obligatorio si no es conforme';sel.onchange=()=>{obs.required=sel.value==='NO CONFORME';};
+    row.append(sel,ol,obs);form.append(row);fields.push({id:c.id,sel,obs});
+  }
+  const label=node('label','pt-check'),confirma=node('input');confirma.type='checkbox';confirma.required=true;
+  label.append(confirma,node('span','','Confirmo que inspeccioné los controles personalmente y que los resultados corresponden a las condiciones reales verificadas. Esta validación no autoriza el trabajo.'));
+  const error=node('p','pt-error','');error.setAttribute('role','alert');const submit=node('button','pt-submit','Registrar validación SISO');submit.type='submit';form.append(label,error,submit);card.append(form);view.append(card);
+  let sending=false;
+  form.addEventListener('input',e=>{if(e.target!==confirma)confirma.checked=false;});
+  form.onsubmit=async e=>{
+    e.preventDefault();if(sending||!active(g)||!session||!confirma.checked)return;
+    const controles=fields.map(f=>({id:f.id,resultado:f.sel.value,observaciones:f.obs.value.trim()}));
+    if(controles.some(c=>!['CONFORME','NO CONFORME'].includes(c.resultado)||c.resultado==='NO CONFORME'&&!c.observaciones)){error.textContent='Completa todos los resultados y justifica los controles no conformes.';return;}
+    if(!confirm('¿Registrar la validación SISO de todos estos controles? El permiso continuará pendiente de aprobación.'))return;
+    sending=true;submit.disabled=true;error.textContent='Guardando validación…';
+    try{const x=await window.SISO_ptValidarSISO(token,id,plan.version,controles,true);if(!active(g))return;if(!x.ok){if(x.codigo==='SESION_REQUERIDA'){login(x.mensaje);return;}error.textContent=x.mensaje||'No se registraron los controles.';submit.disabled=false;sending=false;return;}await detail(id);if(view?.isConnected)status('Validación SISO registrada. El permiso sigue pendiente de aprobación.');}catch(err){if(active(g)){error.textContent='No se pudo confirmar el guardado. Vuelve al detalle y revisa los resultados antes de repetir.';}}
+  };
 }
 async function areaReview(enlace){
   clear();const g=++epoch;title();status('Cargando permiso asignado…');
