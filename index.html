@@ -227,7 +227,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
     ["CEPP_procesarFactura",2],["CEPP_prevalidarConfirmacion",3],
     ["CEPP_confirmarCompraHistorica",3]
   ]);
-  const permitidos = new Set(["pwaEventoFormulario","pwaEventoAvisar","pwaEventoGestion","pwaEventoDetalle","pwaEventoFoto","pwaEventoRevisar","pwaEventoRegistroFormulario","pwaEventoRegistrar","pwaLeccionesInicio","pwaLeccionesGestion","pwaLeccionesFuentes","pwaLeccionFuente","pwaLeccionGuardar","pwaLeccionMaterial","pwaTipsInicio","pwaTipsGestion","pwaTipGuardar","pwaTipMaterial","pwaCharlasInicio","pwaCharlas","ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","ptValidarSISO","ptAreaDecision","ptFinalSISO","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
+  const permitidos = new Set(["pwaEventoFormulario","pwaEventoAvisar","pwaEventoGestion","pwaEventoDetalle","pwaEventoFoto","pwaEventoRevisar","pwaEventoRegistroFormulario","pwaEventoRegistrar","pwaEventoInvestigacionFormulario","pwaEventoInvestigacionGuardar","pwaLeccionesInicio","pwaLeccionesGestion","pwaLeccionesFuentes","pwaLeccionFuente","pwaLeccionGuardar","pwaLeccionMaterial","pwaTipsInicio","pwaTipsGestion","pwaTipGuardar","pwaTipMaterial","pwaCharlasInicio","pwaCharlas","ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","ptValidarSISO","ptAreaDecision","ptFinalSISO","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
   async function pedir(accion,datos,maxMs=25000) {
     if (!permitidos.has(accion)) throw new Error("Operación no autorizada.");
     const body=JSON.stringify({accion,...datos});
@@ -285,6 +285,8 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
   window.SISO_evRevisar=d=>pedir("pwaEventoRevisar",d,30000);
   window.SISO_evRegistroFormulario=(token,id)=>pedir("pwaEventoRegistroFormulario",{token,id},30000);
   window.SISO_evRegistrar=d=>pedir("pwaEventoRegistrar",d,90000);
+  window.SISO_evInvFormulario=(token,id)=>pedir("pwaEventoInvestigacionFormulario",{token,id},30000);
+  window.SISO_evInvGuardar=d=>pedir("pwaEventoInvestigacionGuardar",d,30000);
   window.SISO_ptGestionIniciar=pin=>pedir("ptGestionIniciar",{pin},30000);
   window.SISO_ptConsultar=token=>pedir("ptConsultar",{token},25000);
   window.SISO_ptCerrar=token=>pedir("ptCerrar",{token},15000);
@@ -5594,11 +5596,67 @@ async function evDetalle(id){
       function mode(){const link=['VINCULADO','DUPLICADO'].includes(estado.value);ref.disabled=!link;ref.required=estado.value==='VINCULADO';if(!link)ref.value='';note.required=['DUPLICADO','NO CORRESPONDE'].includes(estado.value);}estado.onchange=mode;mode();
       form.onsubmit=async e=>{e.preventDefault();if(b.disabled||!evSession()||!active(g))return;b.disabled=true;b.textContent='Guardando…';msg.textContent='';try{const rr=await window.SISO_evRevisar({token,id,revision:Number(a.revision),estado:estado.value,evento:ref.value,nota:note.value.trim()});if(!active(g)||!evCheck(rr))return;evGestion(rr.mensaje||'Revisión guardada.');}catch(e){if(active(g))msg.textContent=e.message;}finally{if(active(g)){b.disabled=false;b.textContent='Guardar revisión';}}};
     }else{
-      [['Fecha',a.fecha?date(a.fecha):''],['Hora',a.hora],['Tipo',a.tipo],['Clasificación',a.clasificacion],['Planta',a.planta],['Área',a.area],['Lugar',a.lugar],['Persona',a.persona],['Cargo',a.cargo],['Equipo',a.equipo],['Descripción',a.descripcion],['Lesión',a.lesion],['Tipo de lesión',a.tipoLesion],['Parte afectada',a.parte],['Daño',a.dano],['Detalle del daño',a.detalleDano],['Días perdidos',a.dias],['Riesgo',a.riesgo],['Requiere investigación',a.requiereInvestigacion],['Causa inmediata',a.causa],['Causa básica',a.causaBasica],['Responsable',a.responsable],['Fecha límite',a.fechaLimite],['Cierre',a.cierre],['Acción inmediata',a.accion],['Requiere correctiva',a.requiereCorrectiva],['Reportado por',a.reportado],['Observaciones',a.observaciones]].forEach(([k,v])=>txt(dl,k,v));c.append(dl);const link=secureLink(a.evidencia,'Ver evidencia oficial');if(link)c.append(link);
+      [['Fecha',a.fecha?date(a.fecha):''],['Hora',a.hora],['Tipo',a.tipo],['Clasificación',a.clasificacion],['Planta',a.planta],['Área',a.area],['Lugar',a.lugar],['Persona',a.persona],['Cargo',a.cargo],['Equipo',a.equipo],['Descripción',a.descripcion],['Lesión',a.lesion],['Tipo de lesión',a.tipoLesion],['Parte afectada',a.parte],['Daño',a.dano],['Detalle del daño',a.detalleDano],['Días perdidos',a.dias],['Riesgo',a.riesgo],['Requiere investigación',a.requiereInvestigacion],['Causa inmediata',a.causa],['Causa básica',a.causaBasica],['Responsable',a.responsable],['Fecha límite',a.fechaLimite],['Cierre',a.cierre],['Acción inmediata',a.accion],['Requiere correctiva',a.requiereCorrectiva],['Reportado por',a.reportado],['Observaciones',a.observaciones]].forEach(([k,v])=>txt(dl,k,v));c.append(dl);const link=secureLink(a.evidencia,'Ver evidencia oficial');if(link)c.append(link);c.append(btn('Gestionar investigación',()=>evInvestigar(id),false,true));
       const ac=card('Acciones correctivas vinculadas');if(!r.acciones?.length)ac.append(el('p','cap-muted','No hay acciones vinculadas.'));else r.acciones.forEach(x=>{const i=el('section','cap-card');i.append(el('h3','',x.id));const d=el('dl','cap-detail');[['Hallazgo',x.hallazgo],['Acción',x.accion],['Responsable',x.responsable],['Compromiso',x.compromiso],['Prioridad',x.prioridad],['Estado',x.estado],['Avance',x.avance],['Cierre',x.cierre],['Eficacia',x.eficacia]].forEach(([k,v])=>txt(d,k,v));i.append(d);const l=secureLink(x.evidencia,'Ver evidencia');if(l)i.append(l);ac.append(i);});
-      view.append(el('p','cap-muted','Registro oficial en modo consulta. Los cambios en investigación y cierre se realizan en el Sistema Integrado.'));
+      view.append(el('p','cap-muted','Las acciones correctivas y el cierre definitivo se gestionan todavía en el Sistema Integrado.'));
     }
   }catch(e){if(active(g)){st.textContent=e.message;if(!st.isConnected)view.append(st);view.append(btn('Reintentar',()=>evDetalle(id),true,true));}}
+}
+
+async function evInvestigar(id){
+  if(!evSession())return;
+  const g=header('Investigación del evento',()=>evDetalle(id),'← Volver al detalle');
+  const st=el('p','cap-status','Consultando investigación…');view.append(st);
+  try{
+    const r=await window.SISO_evInvFormulario(token,id);if(!active(g)||!evCheck(r))return;
+    const a=r.evento;if(!a||!Array.isArray(r.estados)||!Array.isArray(r.siNo))throw Error('No se encontró la investigación.');
+    st.remove();
+    const summary=card(a.id),dl=el('dl','cap-detail');
+    [['Fecha',a.fecha?date(a.fecha):''],['Tipo',a.tipo],['Planta',a.planta],['Nivel de riesgo',a.riesgo],['Estado actual',a.estado],['Fecha de cierre',a.fechaCierre]].forEach(([k,v])=>txt(dl,k,v));summary.append(dl);
+    const c=card('Análisis y seguimiento');
+    if(!a.editable){
+      c.append(el('p','cap-muted','Este registro está cerrado o no admite edición. Se conserva su historial.'));
+      const d=el('dl','cap-detail');d.style.gridTemplateColumns='1fr';
+      [['Requiere investigación',a.investigar],['Causa inmediata',a.causa],['Causa básica',a.causaBasica],['Responsable',a.responsable],['Fecha límite',a.fechaLimiteOriginal||a.fechaLimite],['Acción inmediata',a.accion],['Requiere acción correctiva',a.correctiva]].forEach(([k,v])=>txt(d,k,v));c.append(d);return;
+    }
+    const f=el('form');c.append(f);
+    const elegir=(label,options,value)=>{const x=tipField(f,label,tipSelect(evOptions(options),options.includes(value)?value:''));x.required=true;return x;};
+    const investigar=elegir('¿Requiere investigación? *',r.siNo,a.investigar);
+    const estados=r.estados.filter(x=>x!=='Vencida'||a.estado==='Vencida');
+    const estado=elegir('Estado de investigación *',estados,a.estado);
+    const causa=evText(f,'Causa inmediata',3000,false,true,String(a.causa||''));
+    const basica=evText(f,'Causa básica',3000,false,true,String(a.causaBasica||''));
+    const responsable=evText(f,'Responsable de investigación',150,false,false,String(a.responsable||''));
+    const fecha=tipField(f,'Fecha límite de investigación',tipInput('date',a.fechaLimite||''));
+    fecha.style.maxWidth='100%';fecha.style.boxSizing='border-box';
+    if(/^\d{4}-\d{2}-\d{2}$/.test(a.fecha||''))fecha.min=a.fecha;
+    if(a.fechaLimiteOriginal&&!a.fechaLimite)f.append(el('p','cap-muted','Fecha límite anterior: '+a.fechaLimiteOriginal+'. Comprueba la fecha antes de guardar.'));
+    const accion=evText(f,'Acción inmediata tomada',2000,false,true,String(a.accion||''));
+    const correctiva=elegir('¿Requiere acción correctiva? *',r.siNo,a.correctiva);
+    const ayuda=el('p','cap-muted','En revisión requiere causa inmediata, causa básica y responsable. Guardar actualiza únicamente la investigación en la Base de eventos original; no cierra el evento, crea acciones ni envía correos.');f.append(ayuda);
+    const label=el('label');label.style.cssText='display:flex;align-items:flex-start;gap:10px';const check=el('input');check.type='checkbox';check.required=true;check.style.cssText='width:auto;flex:0 0 auto;margin-top:4px';label.append(check,el('span','','Confirmo que revisé los datos y deseo guardar esta investigación.'));f.append(label);
+    const msg=el('p','cap-error');msg.setAttribute('role','alert');
+    const b=el('button','cap-full','Guardar investigación');b.type='submit';f.append(msg,b);
+    function mode(){
+      if(investigar.value==='No'){estado.value='No requerida';estado.disabled=true;}
+      else{estado.disabled=false;if(estado.value==='No requerida')estado.value='';}
+      const revision=estado.value==='En revisión';causa.required=revision;basica.required=revision;responsable.required=revision;
+    }
+    investigar.onchange=mode;estado.onchange=mode;mode();
+    f.onsubmit=async e=>{
+      e.preventDefault();if(b.disabled||!evSession()||!active(g))return;
+      if(!check.checked){msg.textContent='Confirma la revisión antes de guardar.';return;}
+      if(investigar.value==='Sí'&&(!estado.value||estado.value==='No requerida')){msg.textContent='Selecciona un estado de investigación válido.';return;}
+      b.disabled=true;b.textContent='Guardando…';msg.textContent='';
+      try{
+        const rr=await window.SISO_evInvGuardar({token,id,revision:a.revision,confirmado:true,investigar:investigar.value,correctiva:correctiva.value,estado:estado.value,causa:causa.value.trim(),causaBasica:basica.value.trim(),responsable:responsable.value.trim(),accion:accion.value.trim(),fechaLimite:fecha.value});
+        if(!active(g)||!evCheck(rr))return;
+        header('Investigación guardada',()=>evDetalle(id),'← Volver al detalle');
+        const ok=card(id);ok.append(el('p','cap-status',rr.mensaje||'Investigación actualizada en el Sistema Integrado.'),btn('Volver al detalle',()=>evDetalle(id),false,true),btn('Continuar editando',()=>evInvestigar(id),true,true));
+      }catch(err){if(active(g))msg.textContent=err.message+' Si el guardado no se confirmó, vuelve al detalle para comprobar los datos antes de reintentar.';}
+      finally{if(active(g)){b.disabled=false;b.textContent='Guardar investigación';}}
+    };
+  }catch(err){if(active(g)){st.textContent=err.message;if(!st.isConnected)view.append(st);view.append(btn('Reintentar',()=>evInvestigar(id),true,true));}}
 }
 
 async function evRegistro(id=''){
