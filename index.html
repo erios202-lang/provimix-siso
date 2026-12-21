@@ -5164,6 +5164,15 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&
 #capNative .cap-tip-image,#capNative .cap-tip-video{display:block;width:100%;max-height:620px;object-fit:contain;border-radius:12px;background:#f3eef9;margin:10px 0}
 #capNative .cap-tip-material{margin:10px 0}
 #capNative .cap-tip-share{width:100%;background:#17643f;border-color:#17643f}
+#capNative .cap-share-box{display:grid;gap:10px;margin:16px 0;padding:14px;background:#f5f1f9;border:1px solid #e4daee;border-radius:12px;min-width:0}
+#capNative .cap-share-box button:not(.cap-alt){background:#17643f;border-color:#17643f}
+#capNative .cap-share-downloads{display:flex;flex-wrap:wrap;gap:8px}
+#capNative .cap-share-download,#capNative .cap-share-text,#capNative .cap-tip-share{color:#54258a;background:#fff;border:1px solid #cbb8df}
+#capNative .cap-share-preview{margin:2px 0}
+#capNative .cap-share-preview img{max-height:560px;object-fit:contain;background:white}
+#capNative .cap-share-box .cap-muted:empty{display:none}
+#capNative .cap-tip-share{margin-top:10px}
+
 #capNative .cap-tip-form label:not(.cap-tip-check){font-weight:600;color:#54258a;display:block;margin:12px 0 3px}
 #capNative textarea{width:100%;border:1px solid #cfc4d8;border-radius:10px;background:#fff;color:#282032;padding:12px;font:16px Arial,sans-serif;resize:vertical;box-sizing:border-box}
 #capNative .cap-tip-form-section{border-top:1px solid #e4dbea;margin-top:20px;padding-top:16px}
@@ -5205,7 +5214,63 @@ function menu(){logout();header('Prevención y Capacitación',home,'← Volver a
   menuChoice(grid,'Lecciones aprendidas','Experiencias y aprendizajes de PROVIMIX',()=>lecciones());view.append(grid);
   view.append(btn('Gestión SISO',()=>login('','panel'),true,true));
 }
-function charlaFila(c,r){const row=el('div','cap-row');row.append(el('h3','',r.tema||'Tema sin registrar'),el('p','cap-muted',date(r.fecha)+(r.hora?' · '+r.hora:'')),el('span','cap-pill',r.estado||'Sin estado'));const a=secureLink(r.guia,'Ver material');if(a){const p=el('p');p.append(a);row.append(p);}else row.append(el('p','cap-muted','Material no disponible para acceso general.'));c.append(row);}
+
+/* Compartir material público sin cambiar permisos ni usar URLs privadas. */
+function capShareNombre(t,ext){const s=String(t||'Provimix SISO').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,85)||'Provimix-SISO';return s+'.'+ext;}
+function capShareFile(blob,titulo){const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf','video/mp4':'mp4'}[blob.type];if(!ext)throw Error('Formato de archivo no compatible.');return new File([blob],capShareNombre(titulo,ext),{type:blob.type});}
+function capPuedeCompartir(files){try{return typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files});}catch(e){return false;}}
+function capArchivosListos(box,files,titulo,{preview=false,label='Compartir archivo'}={}){
+  if(!files.length)return;const st=el('p','cap-muted');st.setAttribute('role','status');
+  const soportado=capPuedeCompartir(files);
+  if(soportado){
+    const compartir=btn(label,async()=>{if(compartir.disabled)return;compartir.disabled=true;st.textContent='';try{await navigator.share({files});}catch(e){if(e.name!=='AbortError')st.textContent='No se pudo abrir el menú de compartir. Usa la opción Descargar y envía el archivo desde tu teléfono.';}finally{compartir.disabled=false;}},false,true);box.append(compartir);
+  }else st.textContent='Este dispositivo no permite compartir archivos directamente desde la app. Descarga el material y adjúntalo en WhatsApp.';
+  const links=el('div','cap-share-downloads');
+  const urls=files.map((file,i)=>{const url=URL.createObjectURL(file);tipMediaURLs.push(url);const a=el('a','cap-link cap-share-download',files.length>1?'Descargar imagen '+(i+1):file.type.startsWith('image/')?'Descargar imagen':file.type==='application/pdf'?'Descargar PDF':'Descargar video');a.href=url;a.download=file.name;links.append(a);return url;});
+  box.append(links,st);
+  if(preview){const det=el('details','cap-rule-example cap-share-preview');det.append(el('summary','','Vista previa de '+(files.length>1?'las tarjetas':'la tarjeta')));urls.forEach((u,i)=>{if(files[i].type.startsWith('image/')){const img=el('img','cap-tip-image');img.src=u;img.alt=titulo+(files.length>1?' · página '+(i+1):'');det.append(img);}});box.append(det);}
+}
+function capCompartirTexto(texto){const a=el('a','cap-link cap-share-text','Compartir texto por WhatsApp');a.href='https://wa.me/?text='+encodeURIComponent(texto);a.target='_blank';a.rel='noopener noreferrer';return a;}
+function capShareCardFiles({seccion,titulo,bloques=[]}){
+  const W=1080,M=72,MAX=1920,TOP=255,BOTTOM=118;
+  const probe=document.createElement('canvas');probe.width=W;probe.height=100;const p=probe.getContext('2d');if(!p)throw Error('No se puede crear la tarjeta.');
+  const normal=(v)=>String(v??'').replace(/\r/g,'').trim();
+  const elems=[];
+  function lineas(v,font,max){p.font=font;const result=[];for(const par of normal(v).split('\n')){if(!par.trim()){result.push('');continue;}let line='';for(const word of par.trim().split(/\s+/)){const chars=Array.from(word);if(p.measureText(word).width>max){if(line){result.push(line);line='';}let part='';for(const ch of chars){if(part&&p.measureText(part+ch).width>max){result.push(part);part='';}part+=ch;}line=part;continue;}const next=line?line+' '+word:word;if(line&&p.measureText(next).width>max){result.push(line);line=word;}else line=next;}if(line)result.push(line);}return result;}
+  const add=(v,sz,weight,col,step,gapBefore=0,gapAfter=0)=>{const font=weight+' '+sz+'px Arial, sans-serif',ls=lineas(v,font,W-M*2);ls.forEach((t,i)=>elems.push({t,font,col,step,before:i===0?gapBefore:0,after:i===ls.length-1?gapAfter:0}));};
+  add(titulo,52,'700','#39205c',63,0,32);
+  bloques.forEach(([label,v])=>{if(!normal(v))return;if(label)add(label,32,'700','#592b85',43,20,9);add(v,36,'400','#282333',49,0,14);});
+  const pages=[];let page=[],height=TOP;for(let i=0;i<elems.length;i++){const x=elems[i],next=elems[i+1];let needed=x.before+x.step+x.after;if(next&&x.font.startsWith('700 32')&&next.font.startsWith('400'))needed+=next.before+next.step;if(page.length&&height+needed>MAX-BOTTOM){pages.push(page);page=[];height=TOP;}page.push(x);height+=x.before+x.step+x.after;}if(page.length)pages.push(page);
+  const logo=document.querySelector('img.brand-logo');
+  return Promise.all(pages.map((lines,i)=>new Promise((resolve,reject)=>{
+    try{
+      const h=Math.max(1030,TOP+lines.reduce((sum,x)=>sum+x.before+x.step+x.after,0)+BOTTOM),canvas=document.createElement('canvas');canvas.width=W;canvas.height=h;const c=canvas.getContext('2d');
+      c.fillStyle='#fff';c.fillRect(0,0,W,h);c.fillStyle='#52257c';c.fillRect(0,0,W,18);c.fillStyle='#ad80cc';c.fillRect(0,18,W,7);
+      if(logo?.complete&&logo.naturalWidth>0){const ratio=Math.min(290/logo.naturalWidth,122/logo.naturalHeight),w=logo.naturalWidth*ratio,lh=logo.naturalHeight*ratio;c.drawImage(logo,(W-w)/2,36+(122-lh)/2,w,lh);}else{c.fillStyle='#52257c';c.font='700 53px Arial';c.textAlign='center';c.fillText('PROVIMIX',W/2,112);c.textAlign='left';}
+      c.fillStyle='#52257c';c.fillRect(M,174,W-2*M,62);c.fillStyle='#fff';c.font='700 29px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(String(seccion||'Seguridad Siempre').toUpperCase(),W/2,205,W-2*M-25);c.textAlign='left';c.textBaseline='top';
+      let y=TOP;for(const x of lines){y+=x.before;c.font=x.font;c.fillStyle=x.col;c.fillText(x.t,M,y);y+=x.step+x.after;}
+      c.fillStyle='#52257c';c.fillRect(0,h-90,W,90);c.font='700 32px Arial';c.fillStyle='#fff';c.textBaseline='middle';c.fillText('¡Trabaja seguro!',M,h-45);c.font='400 24px Arial';c.textAlign='right';c.fillText(pages.length>1?'PROVIMIX SISO  ·  '+(i+1)+'/'+pages.length:'PROVIMIX SISO',W-M,h-45);
+      canvas.toBlob(blob=>{if(!blob){reject(Error('No se pudo generar la imagen.'));return;}resolve(new File([blob],capShareNombre(titulo+(pages.length>1?'-'+(i+1):''),'png'),{type:'image/png'}));},'image/png');
+    }catch(e){reject(e);}
+  })));
+}
+function capTarjeta(datos){const box=el('div','cap-share-box'),status=el('p','cap-muted','Preparando tarjeta para compartir…');box.append(status);status.setAttribute('role','status');const g=epoch;
+  const texto=['PROVIMIX SISO | '+datos.seccion,datos.titulo,...datos.bloques.flatMap(([k,v])=>v?[k?('*'+k+'*\n'+v):v]:[])].join('\n\n');
+  capShareCardFiles(datos).then(files=>{if(!active(g))return;box.replaceChildren();capArchivosListos(box,files,datos.titulo,{preview:true,label:files.length>1?'Compartir tarjetas':'Compartir como imagen'});box.append(capCompartirTexto(texto));}).catch(()=>{if(active(g)){status.textContent='No se pudo preparar la imagen. Puedes compartir el texto.';box.append(capCompartirTexto(texto));}});return box;
+}
+function capAficheReglas(reglasOficiales){
+  const box=el('div','cap-share-box'),st=el('p','cap-muted','Preparando afiche oficial…');box.append(st);const g=epoch;
+  const fallback=()=>{if(!active(g))return;box.replaceChildren(el('p','cap-muted','Comparte una tarjeta con las seis reglas oficiales.'));box.append(capTarjeta({seccion:'Reglas de seguridad',titulo:'Las 6 reglas de seguridad de PROVIMIX',bloques:reglasOficiales.map((x,i)=>[(i+1)+'. '+x[1],x[2]])}));};
+  (async()=>{try{const listado=await window.SISO_tipsInicio();if(!active(g))return;const id='TIP-b7d029da-b5e1-48de-a7fe-a8620fb90702';const r=listado.ok&&Array.isArray(listado.publicaciones)&&listado.publicaciones.find(p=>p.id===id&&/^image\/(jpeg|png|webp)$/.test(p.tipo));if(!r){fallback();return;}
+    const a=await window.SISO_tipMaterial(r.id,'');if(!active(g))return;if(!a.ok||a.mime!==r.tipo||typeof a.base64!=='string'||a.base64.length>12000000){fallback();return;}
+    const raw=atob(a.base64),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);const file=capShareFile(new Blob([bytes],{type:a.mime}),'PROVIMIX - 6 reglas de seguridad');box.replaceChildren();capArchivosListos(box,[file],'Afiche oficial de seguridad',{preview:true,label:'Compartir afiche oficial'});
+  }catch(e){fallback();}})();return box;
+}
+function capCompartirCharla(r){const box=el('details','cap-rule-example');box.append(el('summary','','Compartir charla'));const datos={seccion:'Charlas de seguridad',titulo:r.tema||'Charla de seguridad',bloques:[['Fecha',date(r.fecha)+(r.hora?' · '+r.hora:'')],['Mensaje','Participa en nuestra charla de seguridad. ¡Trabaja seguro!']]};box.append(capTarjeta(datos));const a=secureLink(r.guia,'Abrir material en Drive');if(a){box.append(el('p','cap-muted','Para compartir el material original, ábrelo en Drive y utiliza sus opciones de descarga o compartir, si tienes permiso.'));box.append(a);}
+ return box;
+}
+
+function charlaFila(c,r){const row=el('div','cap-row');row.append(el('h3','',r.tema||'Tema sin registrar'),el('p','cap-muted',date(r.fecha)+(r.hora?' · '+r.hora:'')),el('span','cap-pill',r.estado||'Sin estado'));const a=secureLink(r.guia,'Ver material');if(a){const p=el('p');p.append(a);row.append(p);}else row.append(el('p','cap-muted','Material no disponible para acceso general.'));row.append(capCompartirCharla(r));c.append(row);}
 async function charlas(){const g=header('Charlas de Seguridad',menu);const st=el('p','cap-status','Consultando programación…');st.setAttribute('role','status');view.append(st);
   try{const r=await window.SISO_capInicio();if(!active(g))return;if(!r.ok||!Array.isArray(r.semana)||!Array.isArray(r.siguientes))throw Error(r.mensaje||'Consulta no disponible.');
     st.textContent='Programación del Sistema Integrado SISO';
@@ -5223,7 +5288,7 @@ function tipFechaHoy(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America
 function tipEstado(r,hoy){return r.estado==='ARCHIVADO'?'Archivada':r.estado==='BORRADOR'?'Borrador':r.fecha>hoy?'Programada':'Publicada';}
 function tipListadoValido(r){return r&&r.ok===true&&Array.isArray(r.publicaciones)&&Array.isArray(r.categorias)&&/^\d{4}-\d{2}-\d{2}$/.test(r.hoy);}
 function tipEnlace(r){const u=new URL(location.origin+location.pathname);u.searchParams.set('tip',r.id);return u.href;}
-function tipWhatsApp(r){const a=el('a','cap-link cap-tip-share','Compartir por WhatsApp');a.href='https://wa.me/?text='+encodeURIComponent('PROVIMIX SISO | Seguridad Siempre\n'+r.titulo+'\n'+tipEnlace(r));a.target='_blank';a.rel='noopener noreferrer';return a;}
+function tipWhatsApp(r){const a=el('a','cap-link cap-tip-share','Compartir enlace');a.href='https://wa.me/?text='+encodeURIComponent('PROVIMIX SISO | Seguridad Siempre\n'+r.titulo+'\n'+tipEnlace(r));a.target='_blank';a.rel='noopener noreferrer';return a;}
 function tipYoutube(url){try{const u=new URL(url);if(u.protocol==='https:'&&['www.youtube.com','youtu.be'].includes(u.hostname)){const id=u.hostname==='youtu.be'?u.pathname.slice(1):u.pathname.startsWith('/shorts/')?u.pathname.split('/')[2]:u.searchParams.get('v');if(/^[\w-]{11}$/.test(id||''))return 'https://www.youtube.com/watch?v='+id;}}catch{}return '';}
 function tipRenglon(c,r,destacado=false){const badge=el('span','cap-pill',r.categoria);c.append(badge,el('h2','',r.titulo),el('p','cap-muted',date(r.fecha)));if(destacado){c.append(el('p','cap-tip-message',r.mensaje));if(r.tipo&&r.tipo.startsWith('image/'))c.append(tipMaterial(r,false,true));}else{const extract=r.mensaje.length>145?r.mensaje.slice(0,145)+'…':r.mensaje;c.append(el('p','cap-tip-message',extract));}c.append(btn(r.tipo?'Ver publicación y material':'Ver publicación',()=>tipDetalle(r),true,true));}
 function renderTips(){const g=header('Tips de prevención',menu);if(!tipPublic){view.append(btn('Consultar publicaciones',tips,false,true));return;}const categorias=tipPublic.categorias,total=tipPublic.publicaciones;const tools=el('div','cap-tools');tools.append(btn('Actualizar',()=>tips(),true),btn('Gestionar publicaciones',()=>login('','tips'),true));view.append(tools);
@@ -5240,14 +5305,15 @@ async function tips(id=''){const g=header('Tips de prevención',menu);const st=e
 function tipMaterial(r,admin=false,auto=false,fetcher=window.SISO_tipMaterial){const wrap=el('div','cap-tip-material');if(!r.tipo)return wrap;if(r.tipo==='youtube'){const u=tipYoutube(r.video);if(u){const a=el('a','cap-link','Ver video en YouTube');a.href=u;a.rel='noopener noreferrer';a.target='_blank';wrap.append(a);}else wrap.append(el('p','cap-muted','Video no disponible.'));return wrap;}
   const g=epoch,action=btn(r.tipo.startsWith('image/')?'Ver imagen':r.tipo==='application/pdf'?'Cargar PDF':'Cargar video',load,true,true),status=el('p','cap-muted');status.setAttribute('role','status');wrap.append(action,status);
   async function load(){if(action.disabled||!active(g))return;action.disabled=true;status.textContent='Cargando material…';try{const a=await fetcher(r.id,admin?token:'');if(!active(g))return;if(!a.ok||a.mime!==r.tipo||typeof a.base64!=='string'||a.base64.length>12000000)throw Error('Material no disponible.');
-      const raw=atob(a.base64),buffer=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)buffer[i]=raw.charCodeAt(i);const u=URL.createObjectURL(new Blob([buffer],{type:a.mime}));tipMediaURLs.push(u);wrap.replaceChildren();
+      const raw=atob(a.base64),buffer=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)buffer[i]=raw.charCodeAt(i);const blob=new Blob([buffer],{type:a.mime}),u=URL.createObjectURL(blob);tipMediaURLs.push(u);wrap.replaceChildren();
       if(a.mime.startsWith('image/')){const im=el('img','cap-tip-image');im.src=u;im.alt=r.titulo;im.loading='lazy';wrap.append(im);}
       else if(a.mime==='video/mp4'){const v=el('video','cap-tip-video');v.src=u;v.controls=true;v.playsInline=true;v.preload='metadata';wrap.append(v);}
-      else {const l=el('a','cap-link','Abrir o descargar PDF');l.href=u;l.target='_blank';l.rel='noopener noreferrer';l.download=a.nombre||'material.pdf';wrap.append(l);}
+      else {const l=el('a','cap-link','Abrir PDF');l.href=u;l.target='_blank';l.rel='noopener noreferrer';l.download=a.nombre||'material.pdf';wrap.append(l);}
+      if(!admin){const compart=el('div','cap-share-box');try{capArchivosListos(compart,[capShareFile(blob,r.titulo)],r.titulo,{label:a.mime.startsWith('image/')?'Compartir imagen original':a.mime==='application/pdf'?'Compartir PDF':'Compartir video'});wrap.append(compart);}catch(e){compart.append(el('p','cap-muted','Este material puede consultarse, pero no se pudo preparar para compartir.'));wrap.append(compart);}}
     }catch(e){if(active(g)){status.textContent=e.message||'No se pudo cargar el material.';action.disabled=false;action.textContent='Reintentar';}}}
   if(auto)load();return wrap;
 }
-function tipDetalle(r){header(r.titulo,renderTips,'← Volver a la biblioteca');const c=card('');c.append(el('span','cap-pill',r.categoria),el('p','cap-muted',date(r.fecha)),el('p','cap-tip-message',r.mensaje));if(r.tipo)c.append(tipMaterial(r,false,true));c.append(tipWhatsApp(r));}
+function tipDetalle(r){header(r.titulo,renderTips,'← Volver a la biblioteca');const c=card('');c.append(el('span','cap-pill',r.categoria),el('p','cap-muted',date(r.fecha)),el('p','cap-tip-message',r.mensaje));if(r.tipo)c.append(tipMaterial(r,false,true));if(!r.tipo||r.tipo==='youtube')c.append(capTarjeta({seccion:'Seguridad Siempre',titulo:r.titulo,bloques:[['',r.mensaje]]}));else c.append(capCompartirTexto('PROVIMIX SISO | Seguridad Siempre\n'+r.titulo+'\n\n'+r.mensaje));c.append(tipWhatsApp(r));}
 function panelGestion(){if(!token||Date.now()>=expiry){login('Sesión vencida.','panel');return;}gestionDestino='panel';header('Gestión SISO',menu,'← Volver a Prevención');const grid=el('div','cap-grid');menuChoice(grid,'Charlas de Seguridad','Consulta de programación y registro',loadManagement);menuChoice(grid,'Publicaciones preventivas','Crear, programar, editar y archivar tips',loadTipAdmin);menuChoice(grid,'Lecciones aprendidas','Seleccionar eventos y publicar aprendizajes',loadLapAdmin);view.append(grid,btn('Cerrar sesión',menu,true,true));}
 async function loadTipAdmin(msg=''){if(!token||Date.now()>=expiry){login('Sesión vencida.','tips');return;}gestionDestino='tips';const g=header('Gestión de publicaciones',panelGestion,'← Volver a gestión');const st=el('p','cap-status','Consultando biblioteca…');view.append(st);
   try{const r=await window.SISO_tipsGestion(token);if(!active(g))return;if(r.codigo==='SESION_REQUERIDA'){login('Sesión vencida.','tips');return;}if(!tipListadoValido(r))throw Error(r.mensaje||'Consulta no disponible.');tipAdmin=r;renderTipAdmin(msg);}
@@ -5356,6 +5422,7 @@ function reglas(){header('Las 6 Reglas de Seguridad de PROVIMIX',menu);
     "¿He reportado los incidentes o accidentes de los que tengo conocimiento?"
   ]
 ];
+  const compartir=card('Compartir reglas de seguridad');compartir.append(capAficheReglas(reglasOficiales));
   reglasOficiales.forEach(([simbolo,titulo,enunciado,pregunta],i)=>{
     const c=card('');
     const fila=el('div','cap-rule-heading');
@@ -5370,9 +5437,9 @@ function reglas(){header('Las 6 Reglas de Seguridad de PROVIMIX',menu);
 let lapPublic=null,lapAdmin=null,lapSources=null,lapCategoria='Todas',lapFiltroAdmin='Todos';
 const lapOrigen=o=>o==='EVENTO'?'Base de eventos':o==='SA'?'Seguridad en Acción':'Otra experiencia';
 function lapEstadoFuente(x){return x&&!/^#/.test(x)?x:'No indicado';}
-function lapShare(r){const a=el('a','cap-link cap-tip-share','Compartir por WhatsApp'),u=new URL(location.origin+location.pathname);u.searchParams.set('leccion',r.id);a.href='https://wa.me/?text='+encodeURIComponent('PROVIMIX SISO | Lecciones aprendidas\n'+r.titulo+'\n'+u.href);a.target='_blank';a.rel='noopener noreferrer';return a;}
+function lapShare(r){const a=el('a','cap-link cap-tip-share','Compartir enlace'),u=new URL(location.origin+location.pathname);u.searchParams.set('leccion',r.id);a.href='https://wa.me/?text='+encodeURIComponent('PROVIMIX SISO | Lecciones aprendidas\n'+r.titulo+'\n'+u.href);a.target='_blank';a.rel='noopener noreferrer';return a;}
 function lapBloques(c,r){for(const [titulo,valor] of [['¿Qué ocurrió?',r.ocurrio],['¿Qué aprendimos?',r.aprendimos],['¿Qué debemos hacer?',r.hacer]]){if(valor){const section=el('div','cap-lap-block');section.append(el('h3','',titulo),el('p','cap-tip-message',valor));c.append(section);}}}
-function lapDetalle(r){header(r.titulo,renderLapPublic,'← Volver a lecciones');const c=card('');c.append(el('span','cap-pill',r.categoria),el('p','cap-muted',date(r.fecha)));lapBloques(c,r);if(r.tipo)c.append(tipMaterial(r,false,true,window.SISO_lapMaterial));c.append(lapShare(r));}
+function lapDetalle(r){header(r.titulo,renderLapPublic,'← Volver a lecciones');const c=card('');c.append(el('span','cap-pill',r.categoria),el('p','cap-muted',date(r.fecha)));lapBloques(c,r);c.append(capTarjeta({seccion:'Lecciones aprendidas',titulo:r.titulo,bloques:[['¿Qué ocurrió?',r.ocurrio],['¿Qué aprendimos?',r.aprendimos],['¿Qué debemos hacer?',r.hacer]]}));if(r.tipo)c.append(tipMaterial(r,false,true,window.SISO_lapMaterial));c.append(lapShare(r));}
 function renderLapPublic(){header('Lecciones aprendidas',menu);const tools=el('div','cap-tools');tools.append(btn('Actualizar',()=>lecciones(),true),btn('Gestionar lecciones',()=>login('','lecciones'),true));view.append(tools);if(!lapPublic){view.append(btn('Consultar lecciones',()=>lecciones(),false,true));return;}
   const lista=lapPublic.publicaciones;if(!lista.length){const c=card('Experiencias para aprender');c.append(el('p','cap-muted','Aún no hay lecciones aprobadas para publicación.'));const preguntas=el('details','cap-rule-example');preguntas.append(el('summary','','Preguntas para reflexionar en la charla'));for(const [titulo,q] of [['Operaciones simultáneas y prevención de colisiones','¿Hemos coordinado la actividad con los responsables del área?'],['Los puntos ciegos: lo que no ves','¿Qué parte del entorno no puedo observar desde mi posición?'],['Fugas y derrames de aceite','¿He comunicado las condiciones que necesitan atención?']]){preguntas.append(el('h3','',titulo),el('p','',q));}c.append(preguntas);view.append(btn('Consultar charlas',charlas,true,true));return;}
   const c=card('Biblioteca de lecciones');const label=el('label','','Categoría');label.htmlFor='lapCategoria';const cat=el('select');cat.id='lapCategoria';['Todas',...lapPublic.categorias].forEach(t=>{const o=el('option','',t);o.value=t;cat.append(o);});cat.value=lapCategoria;cat.onchange=()=>{lapCategoria=cat.value;renderLapPublic();};c.append(label,cat);
