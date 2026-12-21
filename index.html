@@ -227,7 +227,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
     ["CEPP_procesarFactura",2],["CEPP_prevalidarConfirmacion",3],
     ["CEPP_confirmarCompraHistorica",3]
   ]);
-  const permitidos = new Set(["pwaEventoFormulario","pwaEventoAvisar","pwaEventoGestion","pwaEventoDetalle","pwaEventoFoto","pwaEventoRevisar","pwaEventoRegistroFormulario","pwaEventoRegistrar","pwaEventoInvestigacionFormulario","pwaEventoInvestigacionGuardar","pwaEventoAccionFormulario","pwaEventoAccionCrear","pwaEventoAccionGuardar","pwaEventoCierreFormulario","pwaEventoCierreConfirmar","pwaLeccionesInicio","pwaLeccionesGestion","pwaLeccionesFuentes","pwaLeccionFuente","pwaLeccionGuardar","pwaLeccionMaterial","pwaTipsInicio","pwaTipsGestion","pwaTipGuardar","pwaTipMaterial","pwaCharlasInicio","pwaCharlas","ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","ptValidarSISO","ptAreaDecision","ptFinalSISO","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
+  const permitidos = new Set(["pwaEventoFormulario","pwaEventoAvisar","pwaEventoGestion","pwaEventoDetalle","pwaEventoFoto","pwaEventoRevisar","pwaEventoRegistroFormulario","pwaEventoRegistrar","pwaEventoInvestigacionFormulario","pwaEventoInvestigacionGuardar","pwaEventoAccionFormulario","pwaEventoAccionCrear","pwaEventoAccionGuardar","pwaEventoCierreFormulario","pwaEventoCierreConfirmar","pwaEventoVistaPrevia","pwaLeccionesInicio","pwaLeccionesGestion","pwaLeccionesFuentes","pwaLeccionFuente","pwaLeccionGuardar","pwaLeccionMaterial","pwaTipsInicio","pwaTipsGestion","pwaTipGuardar","pwaTipMaterial","pwaCharlasInicio","pwaCharlas","ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","ptValidarSISO","ptAreaDecision","ptFinalSISO","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
   async function pedir(accion,datos,maxMs=25000) {
     if (!permitidos.has(accion)) throw new Error("Operación no autorizada.");
     const body=JSON.stringify({accion,...datos});
@@ -292,6 +292,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
   window.SISO_evAcGuardar=d=>pedir("pwaEventoAccionGuardar",d,60000);
   window.SISO_evCierreFormulario=(token,id)=>pedir("pwaEventoCierreFormulario",{token,id},60000);
   window.SISO_evCierreConfirmar=d=>pedir("pwaEventoCierreConfirmar",d,300000);
+  window.SISO_evVistaPrevia=(token,id,revision)=>pedir("pwaEventoVistaPrevia",{token,id,revision},300000);
   window.SISO_ptGestionIniciar=pin=>pedir("ptGestionIniciar",{pin},30000);
   window.SISO_ptConsultar=token=>pedir("ptConsultar",{token},25000);
   window.SISO_ptCerrar=token=>pedir("ptCerrar",{token},15000);
@@ -5701,6 +5702,31 @@ async function evCierre(id){
       inf.append(el('p','cap-muted','Investigación cerrada. No se permite generar un segundo informe ni reenviar correos desde esta pantalla.'));
       if(!disponible)inf.append(el('p','cap-muted','No se encontró el PDF en el expediente original o no está disponible.'));
       const d=el('dl','cap-detail');[['Para informe',r.para],['CC informe',r.cc],['Informe enviado',r.enviado||'Sin constancia de envío']].forEach(([k,v])=>txt(d,k,v));inf.append(d,btn('Volver al detalle',()=>evDetalle(id),true,true));return;
+    }
+    if(a.investigar==='Sí'){
+      const box=el('div','cap-share-downloads'), status=el('p','cap-muted','Revisa el informe antes del cierre. No se guardará un informe oficial ni se enviarán correos.');
+      status.setAttribute('aria-live','polite');
+      let url='';
+      const gen=btn('Vista previa del informe (PDF)',async()=>{
+        if(gen.disabled||!active(g)||!evSession())return;
+        gen.disabled=true;gen.textContent='Generando vista previa…';
+        status.className='cap-muted';status.textContent='Generando el borrador con los datos guardados. Puede demorar unos segundos.';
+        box.replaceChildren();
+        if(url){URL.revokeObjectURL(url);tipMediaURLs=tipMediaURLs.filter(u=>u!==url);url='';}
+        try{
+          const v=await window.SISO_evVistaPrevia(token,id,r.revision);
+          if(!active(g)||!evSession()||!evCheck(v))return;
+          if(v.mime!=='application/pdf'||typeof v.base64!=='string'||v.base64.length>Math.ceil(10*1024*1024/3)*4||!v.base64.startsWith('JVBERi0'))throw Error('PDF no válido.');
+          const bytes=Uint8Array.from(atob(v.base64),c=>c.charCodeAt(0));
+          url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));tipMediaURLs.push(url);
+          const open=el('a','cap-link cap-share-download','Abrir borrador PDF');open.href=url;open.target='_blank';open.rel='noopener noreferrer';
+          const save=el('a','cap-link cap-share-download','Descargar borrador PDF');save.download='VISTA PREVIA - Informe de Investigacion - '+id+'.pdf';save.href=url;
+          box.append(open,save);
+          status.textContent='Borrador listo. La investigación continúa abierta.'+(v.temporalEnPapelera===false?' No se pudo enviar el documento temporal a la papelera; revisa Drive.':'');
+        }catch(err){if(active(g)){status.className='cap-error';status.textContent=err.message+' Actualiza el expediente si los datos cambiaron y vuelve a generar la vista previa.';}}
+        finally{if(active(g)){gen.disabled=false;gen.textContent='Vista previa del informe (PDF)';}}
+      },false,true);
+      inf.append(status,gen,box);
     }
     if(!r.puedeCerrar){
       inf.append(el('p','cap-muted','Antes de cerrar la investigación:'));
