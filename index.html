@@ -5267,9 +5267,41 @@ function tipEditar(r=null){if(!token||Date.now()>=expiry){login('Sesión vencida
   const st=el('p','cap-error');st.setAttribute('role','status');const save=el('button','cap-full','Guardar publicación');save.type='submit';form.append(st,save);
   form.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;if(!token||Date.now()>=expiry){st.textContent='Sesión vencida. Vuelve a ingresar antes de guardar.';return;}const v=video.value.trim(),f=archivo.files?.[0];if(v&&!tipYoutube(v)){st.textContent='Coloca un enlace válido de YouTube.';return;}if(v&&f){st.textContent='Selecciona un archivo o un enlace de video, no ambos.';return;}const data={id,revision:rev,titulo:titulo.value,categoria:cat.value,mensaje:mensaje.value,fecha:fecha.value,estado:estado.value,publico:autoriza.checked,video:v,quitarArchivo:quitar.checked,token};let fileMime;if(f){const types={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',pdf:'application/pdf',mp4:'video/mp4'};fileMime=f.type||types[f.name.split('.').pop().toLowerCase()];if(!Object.values(types).includes(fileMime)||!f.size||f.size>(fileMime==='video/mp4'?8:5)*1024*1024){st.textContent='Formato o tamaño de archivo no admitido.';return;}}
     const controls=Array.from(view.querySelectorAll('button,input,select,textarea'));const enabled=controls.filter(n=>!n.disabled);enabled.forEach(n=>n.disabled=true);save.textContent='Guardando…';st.className='cap-status';st.textContent=f?'Preparando y subiendo material…':'Guardando publicación…';
-    try{if(f)data.archivo={mime:fileMime,nombre:f.name,base64:await tipFileBase64(f)};if(!active(g))return;const a=await window.SISO_tipGuardar(data);if(!active(g))return;if(!a.ok){st.className='cap-error';st.textContent=a.mensaje||'No se pudo guardar.';return;}const message=data.estado==='ARCHIVADO'?'Publicación archivada.':data.estado==='BORRADOR'?'Borrador guardado.':data.fecha>tipAdmin.hoy?'Publicación programada.':'Publicación disponible en la biblioteca.';tipFiltroAdmin='Todos';loadTipAdmin(message);}
-    catch(err){if(active(g)){st.className='cap-error';st.textContent='No se confirmó el guardado. Actualiza la lista antes de repetir la operación.';}}
-    finally{if(active(g)){enabled.forEach(n=>n.disabled=false);save.textContent='Guardar publicación';}}
+    const fechaConsulta=tipAdmin?.hoy||data.fecha;
+    const message=data.estado==='ARCHIVADO'?'Publicación archivada.':data.estado==='BORRADOR'?'Borrador guardado.':data.fecha>fechaConsulta?'Publicación programada.':'Publicación disponible en la biblioteca.';
+    async function verificarGuardado(){
+      if(!active(g))return false;
+      st.className='cap-status';st.textContent='Comprobando el guardado en Google Sheets…';
+      let lista;try{lista=await window.SISO_tipsGestion(data.token);}catch(e){return false;}
+      if(!active(g)||!tipListadoValido(lista))return false;
+      const registro=lista.publicaciones.find(x=>x.id===data.id);
+      const coincide=registro&&registro.revision===data.revision+1&&registro.titulo===data.titulo.trim()&&registro.mensaje===data.mensaje.trim()&&registro.categoria===data.categoria&&registro.fecha===data.fecha&&registro.estado===data.estado&&registro.video===data.video.trim()&&(!f||registro.tipo===fileMime)&&(!(data.quitarArchivo&&!f&&!data.video)||!registro.tipo);
+      if(coincide){tipAdmin=lista;tipFiltroAdmin='Todos';renderTipAdmin(message);return true;}
+      if(registro&&registro.revision!==data.revision){st.className='cap-error';st.textContent='Encontré una publicación con este identificador. Abre la lista para comprobarla antes de editarla.';return true;}
+      return false;
+    }
+    let enviado=false,confirmado=false;
+    try{
+      if(f)data.archivo={mime:fileMime,nombre:f.name,base64:await tipFileBase64(f)};if(!active(g))return;
+      enviado=true;const a=await window.SISO_tipGuardar(data);if(!active(g))return;
+      if(a.ok){confirmado=true;tipFiltroAdmin='Todos';await loadTipAdmin(message);return;}
+      if(a.codigo==='SESION_REQUERIDA'){st.className='cap-error';st.textContent=a.mensaje||'Vuelve a ingresar tu PIN.';return;}
+      if(/no se pudo confirmar|cambió|antes de repetir/i.test(a.mensaje||'')){
+        if(await verificarGuardado())return;
+      }else {st.className='cap-error';st.textContent=a.mensaje||'No se pudo guardar.';return;}
+      throw Error('Guardado sin confirmación');
+    }catch(err){
+      if(!active(g))return;
+      if(confirmado){st.className='cap-status';st.textContent='Publicación guardada. Vuelve a la lista para verla.';return;}
+      if(!enviado){st.className='cap-error';st.textContent='No se pudo preparar el archivo. Selecciónalo nuevamente.';return;}
+      if(await verificarGuardado())return;
+      if(!active(g))return;
+      st.className='cap-error';st.textContent='Todavía no se pudo verificar el resultado. Pulsa Verificar guardado antes de volver a intentar.';
+      if(!form.querySelector('.cap-tip-verificar')){
+        const verificar=btn('Verificar guardado',async()=>{verificar.disabled=true;save.disabled=true;try{if(!await verificarGuardado()&&active(g)){st.className='cap-error';st.textContent='No se encontró una confirmación. Puedes volver a verificar o reintentar con el mismo formulario: no se duplicará el registro.';}}finally{if(active(g)){verificar.disabled=false;save.disabled=false;}}},true,true);
+        verificar.classList.add('cap-tip-verificar');form.append(verificar);
+      }
+    }finally{if(active(g)){enabled.forEach(n=>n.disabled=false);save.textContent='Guardar publicación';}}
   };
 }
 function reglas(){header('Las 6 Reglas de Seguridad de PROVIMIX',menu);
