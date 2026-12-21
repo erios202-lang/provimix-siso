@@ -227,7 +227,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
     ["CEPP_procesarFactura",2],["CEPP_prevalidarConfirmacion",3],
     ["CEPP_confirmarCompraHistorica",3]
   ]);
-  const permitidos = new Set(["pwaEventoFormulario","pwaEventoAvisar","pwaEventoGestion","pwaEventoDetalle","pwaEventoFoto","pwaEventoRevisar","pwaEventoRegistroFormulario","pwaEventoRegistrar","pwaEventoInvestigacionFormulario","pwaEventoInvestigacionGuardar","pwaLeccionesInicio","pwaLeccionesGestion","pwaLeccionesFuentes","pwaLeccionFuente","pwaLeccionGuardar","pwaLeccionMaterial","pwaTipsInicio","pwaTipsGestion","pwaTipGuardar","pwaTipMaterial","pwaCharlasInicio","pwaCharlas","ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","ptValidarSISO","ptAreaDecision","ptFinalSISO","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
+  const permitidos = new Set(["pwaEventoFormulario","pwaEventoAvisar","pwaEventoGestion","pwaEventoDetalle","pwaEventoFoto","pwaEventoRevisar","pwaEventoRegistroFormulario","pwaEventoRegistrar","pwaEventoInvestigacionFormulario","pwaEventoInvestigacionGuardar","pwaEventoAccionFormulario","pwaEventoAccionCrear","pwaEventoAccionGuardar","pwaLeccionesInicio","pwaLeccionesGestion","pwaLeccionesFuentes","pwaLeccionFuente","pwaLeccionGuardar","pwaLeccionMaterial","pwaTipsInicio","pwaTipsGestion","pwaTipGuardar","pwaTipMaterial","pwaCharlasInicio","pwaCharlas","ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","ptValidarSISO","ptAreaDecision","ptFinalSISO","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
   async function pedir(accion,datos,maxMs=25000) {
     if (!permitidos.has(accion)) throw new Error("Operación no autorizada.");
     const body=JSON.stringify({accion,...datos});
@@ -287,6 +287,9 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
   window.SISO_evRegistrar=d=>pedir("pwaEventoRegistrar",d,90000);
   window.SISO_evInvFormulario=(token,id)=>pedir("pwaEventoInvestigacionFormulario",{token,id},30000);
   window.SISO_evInvGuardar=d=>pedir("pwaEventoInvestigacionGuardar",d,30000);
+  window.SISO_evAcFormulario=(token,id,accionId="")=>pedir("pwaEventoAccionFormulario",{token,id,accionId},30000);
+  window.SISO_evAcCrear=d=>pedir("pwaEventoAccionCrear",d,60000);
+  window.SISO_evAcGuardar=d=>pedir("pwaEventoAccionGuardar",d,60000);
   window.SISO_ptGestionIniciar=pin=>pedir("ptGestionIniciar",{pin},30000);
   window.SISO_ptConsultar=token=>pedir("ptConsultar",{token},25000);
   window.SISO_ptCerrar=token=>pedir("ptCerrar",{token},15000);
@@ -5597,10 +5600,85 @@ async function evDetalle(id){
       form.onsubmit=async e=>{e.preventDefault();if(b.disabled||!evSession()||!active(g))return;b.disabled=true;b.textContent='Guardando…';msg.textContent='';try{const rr=await window.SISO_evRevisar({token,id,revision:Number(a.revision),estado:estado.value,evento:ref.value,nota:note.value.trim()});if(!active(g)||!evCheck(rr))return;evGestion(rr.mensaje||'Revisión guardada.');}catch(e){if(active(g))msg.textContent=e.message;}finally{if(active(g)){b.disabled=false;b.textContent='Guardar revisión';}}};
     }else{
       [['Fecha',a.fecha?date(a.fecha):''],['Hora',a.hora],['Tipo',a.tipo],['Clasificación',a.clasificacion],['Planta',a.planta],['Área',a.area],['Lugar',a.lugar],['Persona',a.persona],['Cargo',a.cargo],['Equipo',a.equipo],['Descripción',a.descripcion],['Lesión',a.lesion],['Tipo de lesión',a.tipoLesion],['Parte afectada',a.parte],['Daño',a.dano],['Detalle del daño',a.detalleDano],['Días perdidos',a.dias],['Riesgo',a.riesgo],['Requiere investigación',a.requiereInvestigacion],['Causa inmediata',a.causa],['Causa básica',a.causaBasica],['Responsable',a.responsable],['Fecha límite',a.fechaLimite],['Cierre',a.cierre],['Acción inmediata',a.accion],['Requiere correctiva',a.requiereCorrectiva],['Reportado por',a.reportado],['Observaciones',a.observaciones]].forEach(([k,v])=>txt(dl,k,v));c.append(dl);const link=secureLink(a.evidencia,'Ver evidencia oficial');if(link)c.append(link);c.append(btn('Gestionar investigación',()=>evInvestigar(id),false,true));
-      const ac=card('Acciones correctivas vinculadas');if(!r.acciones?.length)ac.append(el('p','cap-muted','No hay acciones vinculadas.'));else r.acciones.forEach(x=>{const i=el('section','cap-card');i.append(el('h3','',x.id));const d=el('dl','cap-detail');[['Hallazgo',x.hallazgo],['Acción',x.accion],['Responsable',x.responsable],['Compromiso',x.compromiso],['Prioridad',x.prioridad],['Estado',x.estado],['Avance',x.avance],['Cierre',x.cierre],['Eficacia',x.eficacia]].forEach(([k,v])=>txt(d,k,v));i.append(d);const l=secureLink(x.evidencia,'Ver evidencia');if(l)i.append(l);ac.append(i);});
-      view.append(el('p','cap-muted','Las acciones correctivas y el cierre definitivo se gestionan todavía en el Sistema Integrado.'));
+      const ac=card('Acciones correctivas vinculadas');if(a.requiereCorrectiva==='Sí')ac.append(btn('Agregar acción correctiva',()=>evAccion(id),false,true));else ac.append(el('p','cap-muted','Para agregar una acción, el evento debe indicar que requiere acción correctiva.'));if(!r.acciones?.length)ac.append(el('p','cap-muted','No hay acciones vinculadas.'));else r.acciones.forEach(x=>{const i=el('section','cap-card');i.append(el('h3','',x.id));const d=el('dl','cap-detail');[['Hallazgo',x.hallazgo],['Acción',x.accion],['Responsable',x.responsable],['Compromiso',x.compromiso],['Prioridad',x.prioridad],['Estado',x.estado],['Avance',x.avance],['Cierre',x.cierre],['Eficacia',x.eficacia]].forEach(([k,v])=>txt(d,k,v));i.append(d);const l=secureLink(x.evidencia,'Ver evidencia');if(l)i.append(l);i.append(btn('Gestionar acción',()=>evAccion(id,x.id),true,true));ac.append(i);});
+      view.append(el('p','cap-muted','El cierre definitivo de la investigación se gestiona todavía en el Sistema Integrado.'));
     }
   }catch(e){if(active(g)){st.textContent=e.message;if(!st.isConnected)view.append(st);view.append(btn('Reintentar',()=>evDetalle(id),true,true));}}
+}
+
+async function evAccion(id,accionId=''){
+  if(!evSession())return;
+  const g=header(accionId?'Gestionar acción correctiva':'Nueva acción correctiva',()=>evDetalle(id),'← Volver al evento');
+  const st=el('p','cap-status','Consultando acciones correctivas…');view.append(st);
+  try{
+    const r=await window.SISO_evAcFormulario(token,id,accionId);if(!active(g)||!evCheck(r))return;
+    if(!r.evento||!r.catalogos||!Array.isArray(r.catalogos.estado))throw Error('No se pudo cargar la acción.');
+    const a=r.accion,c=r.catalogos;st.remove();
+    const eventCard=card(r.evento.id),eventDL=el('dl','cap-detail');[['Tipo',r.evento.tipo],['Planta',r.evento.planta]].forEach(([k,v])=>txt(eventDL,k,v));eventCard.append(eventDL);
+    if(!accionId&&!r.puedeCrear){eventCard.append(el('p','cap-muted','El evento no está marcado como requerido de acción correctiva. Revisa la investigación.'));return;}
+    if(accionId&&!a)throw Error('No se encontró la acción.');
+    const panel=card(a?a.id:'Asignación'),f=el('form');panel.append(f);
+    const choose=(label,options,value='',required=true)=>{const field=tipField(f,label,tipSelect(evOptions(options),options.includes(value)?value:''));field.required=required;return field;};
+    const fields={};let estado,avance,eficacia,verificado,evidencia,observaciones,confirmLabel;
+    if(!a){
+      fields.origen=evText(f,'Origen *',150,true,false,r.evento.tipo||'');
+      fields.hallazgo=evText(f,'Descripción del hallazgo *',2000,true,true);
+      fields.descripcion=evText(f,'Acción correctiva *',2000,true,true);
+      fields.responsable=evText(f,'Responsable *',150,true);
+      fields.correo=evText(f,'Correo corporativo del responsable (opcional)',500);
+      fields.correo.placeholder='nombre@gprovivienda.com';
+      f.append(el('p','cap-muted','Puedes indicar varios correos separados por comas. Si dejas este campo vacío, no se enviará correo de asignación.'));
+      fields.fechaCompromiso=tipField(f,'Fecha compromiso *',tipInput('date',r.hoy));fields.fechaCompromiso.min=r.hoy;fields.fechaCompromiso.required=true;fields.fechaCompromiso.style.cssText='max-width:100%;box-sizing:border-box';
+      fields.prioridad=choose('Prioridad *',c.prioridad);
+      f.append(el('p','cap-muted','Se asignará el siguiente consecutivo AC de la base original. Estado inicial: Pendiente · 0% de avance.'));
+      confirmLabel='Confirmo esta asignación y el envío de correo al responsable y a las copias configuradas, si hay correo indicado.';
+    }else{
+      const d=el('dl','cap-detail');d.style.gridTemplateColumns='1fr';
+      [['Fecha de apertura',a.apertura],['Origen',a.origen],['Hallazgo',a.hallazgo],['Acción correctiva',a.accion],['Responsable',a.responsable],['Correo',a.correo],['Fecha compromiso',a.fechaCompromiso],['Prioridad',a.prioridad],['Estado actual',a.estado],['Avance actual',a.avance],['Fecha de cierre',a.cierre],['Eficacia',a.eficacia],['Verificado por',a.verificado],['Fecha verificación',a.fechaVerificacion],['Resultado',a.resultado],['Asignación notificada',a.notificacion||'Sin confirmación']].forEach(([k,v])=>txt(d,k,v));
+      f.append(d);const link=secureLink(a.evidencia,'Ver evidencia');if(link)f.append(link);
+      if(!a.editable){f.append(el('p','cap-muted','La acción está cerrada y verificada, o no admite edición. Se conserva el historial.'),el('p','cap-muted',a.observaciones||''));return;}
+      f.append(el('h3','','Seguimiento'));
+      const estados=a.estado==='Cerrada'?['Cerrada']:a.estado==='Vencida'?c.estado.filter(x=>['Vencida','En verificación','Cerrada'].includes(x)):c.estado.filter(x=>x!=='Vencida');
+      estado=choose('Estado de la acción *',estados,a.estado);
+      const oldAv=Number(String(a.avance).replace('%','').replace(',','.'))/100;
+      avance=tipField(f,'Avance *',tipSelect(c.avance.map(v=>[String(v),Math.round(v*100)+'%']),String(c.avance.includes(oldAv)?oldAv:0)));avance.required=true;
+      evidencia=evText(f,'Enlace de evidencia (Drive o Docs)',700,false,false,a.evidencia||'');
+      observaciones=evText(f,'Observaciones de seguimiento',2000,false,true,a.observaciones||'');
+      eficacia=choose('Verificación de eficacia',c.eficacia,a.eficacia||'',false);
+      verificado=evText(f,'Verificado por',150,false,false,a.verificado||'');
+      const info=el('p','cap-muted');f.append(info);
+      function mode(){
+        const closing=estado.value==='Cerrada',inVerification=estado.value==='En verificación',final=['Eficaz','Parcialmente eficaz','No eficaz'].includes(eficacia.value);
+        estado.disabled=a.estado==='Cerrada';
+        if(closing||inVerification)avance.value='1';avance.disabled=closing||inVerification;
+        eficacia.disabled=!closing;verificado.disabled=!closing;verificado.required=closing&&final;
+        if(closing&&!eficacia.value)eficacia.value='Pendiente de verificar';
+        if(!closing){eficacia.value='';verificado.value='';}
+        info.textContent=closing?(eficacia.value==='No eficaz'?'La acción no fue eficaz. Deberás definir otra acción correctiva.':final?'Indica quién verificó la eficacia y agrega evidencia u observaciones.':'La acción se cerrará al 100%. Si hay correo del responsable, el sistema original notificará que queda pendiente verificar la eficacia.'):'Guarda el avance sin cerrar el evento ni enviar correos. El estado Vencida se mantiene conforme al seguimiento original.';
+      }
+      estado.onchange=mode;eficacia.onchange=mode;mode();
+      confirmLabel='Confirmo el seguimiento. Si cierro la acción pendiente de verificar, autorizo el aviso al responsable según la regla original.';
+    }
+    const label=el('label');label.style.cssText='display:flex;align-items:flex-start;gap:10px';const check=el('input');check.type='checkbox';check.required=true;check.style.cssText='width:auto;flex:0 0 auto;margin-top:4px';label.append(check,el('span','',confirmLabel));f.append(label);
+    const msg=el('p','cap-error');msg.setAttribute('role','alert');const b=el('button','cap-full',a?'Guardar seguimiento':'Registrar acción correctiva');b.type='submit';f.append(msg,b);
+    f.onsubmit=async ev=>{
+      ev.preventDefault();if(b.disabled||!evSession()||!active(g))return;if(!check.checked)return;
+      const p={token,id,confirmado:true};
+      if(!a){Object.keys(fields).forEach(k=>p[k]=fields[k].value.trim());}
+      else{
+        Object.assign(p,{accionId,revision:a.revision,estado:estado.value,avance:Number(avance.value),evidencia:evidencia.value.trim(),observaciones:observaciones.value.trim(),eficacia:estado.value==='Cerrada'?eficacia.value:'',verificado:estado.value==='Cerrada'?verificado.value.trim():''});
+        if(p.estado!=='Cerrada'&&p.estado!=='En verificación'&&p.avance===1){msg.textContent='Con 100% de avance, selecciona En verificación o Cerrada.';return;}
+        if(['Eficaz','Parcialmente eficaz','No eficaz'].includes(p.eficacia)&&(!p.verificado||(!p.evidencia&&!p.observaciones))){msg.textContent='Indica el verificador y evidencia u observaciones.';return;}
+      }
+      b.disabled=true;b.textContent='Guardando…';msg.textContent='';
+      try{
+        const rr=await (a?window.SISO_evAcGuardar(p):window.SISO_evAcCrear(p));if(!active(g)||!evCheck(rr))return;
+        header(a?'Seguimiento guardado':'Acción registrada',()=>evDetalle(id),'← Volver al evento');
+        const ok=card(rr.id||accionId);ok.append(el('p','cap-status',rr.mensaje||'Registro actualizado en el Sistema Integrado.'),btn('Volver al evento',()=>evDetalle(id),false,true));if(!a&&rr.id)ok.append(btn('Gestionar acción',()=>evAccion(id,rr.id),true,true));
+      }catch(err){if(active(g))msg.textContent=err.message+' Si no se confirmó el guardado, vuelve al evento y comprueba la acción antes de repetir.';}
+      finally{if(active(g)){b.disabled=false;b.textContent=a?'Guardar seguimiento':'Registrar acción correctiva';}}
+    };
+  }catch(err){if(active(g)){st.textContent=err.message;if(!st.isConnected)view.append(st);view.append(btn('Reintentar',()=>evAccion(id,accionId),true,true));}}
 }
 
 async function evInvestigar(id){
