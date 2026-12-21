@@ -227,7 +227,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
     ["CEPP_procesarFactura",2],["CEPP_prevalidarConfirmacion",3],
     ["CEPP_confirmarCompraHistorica",3]
   ]);
-  const permitidos = new Set(["pwaEventoFormulario","pwaEventoAvisar","pwaEventoGestion","pwaEventoDetalle","pwaEventoFoto","pwaEventoRevisar","pwaEventoRegistroFormulario","pwaEventoRegistrar","pwaEventoInvestigacionFormulario","pwaEventoInvestigacionGuardar","pwaEventoAccionFormulario","pwaEventoAccionCrear","pwaEventoAccionGuardar","pwaLeccionesInicio","pwaLeccionesGestion","pwaLeccionesFuentes","pwaLeccionFuente","pwaLeccionGuardar","pwaLeccionMaterial","pwaTipsInicio","pwaTipsGestion","pwaTipGuardar","pwaTipMaterial","pwaCharlasInicio","pwaCharlas","ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","ptValidarSISO","ptAreaDecision","ptFinalSISO","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
+  const permitidos = new Set(["pwaEventoFormulario","pwaEventoAvisar","pwaEventoGestion","pwaEventoDetalle","pwaEventoFoto","pwaEventoRevisar","pwaEventoRegistroFormulario","pwaEventoRegistrar","pwaEventoInvestigacionFormulario","pwaEventoInvestigacionGuardar","pwaEventoAccionFormulario","pwaEventoAccionCrear","pwaEventoAccionGuardar","pwaEventoCierreFormulario","pwaEventoCierreConfirmar","pwaLeccionesInicio","pwaLeccionesGestion","pwaLeccionesFuentes","pwaLeccionFuente","pwaLeccionGuardar","pwaLeccionMaterial","pwaTipsInicio","pwaTipsGestion","pwaTipGuardar","pwaTipMaterial","pwaCharlasInicio","pwaCharlas","ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","ptValidarSISO","ptAreaDecision","ptFinalSISO","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
   async function pedir(accion,datos,maxMs=25000) {
     if (!permitidos.has(accion)) throw new Error("Operación no autorizada.");
     const body=JSON.stringify({accion,...datos});
@@ -290,6 +290,8 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
   window.SISO_evAcFormulario=(token,id,accionId="")=>pedir("pwaEventoAccionFormulario",{token,id,accionId},30000);
   window.SISO_evAcCrear=d=>pedir("pwaEventoAccionCrear",d,60000);
   window.SISO_evAcGuardar=d=>pedir("pwaEventoAccionGuardar",d,60000);
+  window.SISO_evCierreFormulario=(token,id)=>pedir("pwaEventoCierreFormulario",{token,id},60000);
+  window.SISO_evCierreConfirmar=d=>pedir("pwaEventoCierreConfirmar",d,300000);
   window.SISO_ptGestionIniciar=pin=>pedir("ptGestionIniciar",{pin},30000);
   window.SISO_ptConsultar=token=>pedir("ptConsultar",{token},25000);
   window.SISO_ptCerrar=token=>pedir("ptCerrar",{token},15000);
@@ -5599,9 +5601,9 @@ async function evDetalle(id){
       function mode(){const link=['VINCULADO','DUPLICADO'].includes(estado.value);ref.disabled=!link;ref.required=estado.value==='VINCULADO';if(!link)ref.value='';note.required=['DUPLICADO','NO CORRESPONDE'].includes(estado.value);}estado.onchange=mode;mode();
       form.onsubmit=async e=>{e.preventDefault();if(b.disabled||!evSession()||!active(g))return;b.disabled=true;b.textContent='Guardando…';msg.textContent='';try{const rr=await window.SISO_evRevisar({token,id,revision:Number(a.revision),estado:estado.value,evento:ref.value,nota:note.value.trim()});if(!active(g)||!evCheck(rr))return;evGestion(rr.mensaje||'Revisión guardada.');}catch(e){if(active(g))msg.textContent=e.message;}finally{if(active(g)){b.disabled=false;b.textContent='Guardar revisión';}}};
     }else{
-      [['Fecha',a.fecha?date(a.fecha):''],['Hora',a.hora],['Tipo',a.tipo],['Clasificación',a.clasificacion],['Planta',a.planta],['Área',a.area],['Lugar',a.lugar],['Persona',a.persona],['Cargo',a.cargo],['Equipo',a.equipo],['Descripción',a.descripcion],['Lesión',a.lesion],['Tipo de lesión',a.tipoLesion],['Parte afectada',a.parte],['Daño',a.dano],['Detalle del daño',a.detalleDano],['Días perdidos',a.dias],['Riesgo',a.riesgo],['Requiere investigación',a.requiereInvestigacion],['Causa inmediata',a.causa],['Causa básica',a.causaBasica],['Responsable',a.responsable],['Fecha límite',a.fechaLimite],['Cierre',a.cierre],['Acción inmediata',a.accion],['Requiere correctiva',a.requiereCorrectiva],['Reportado por',a.reportado],['Observaciones',a.observaciones]].forEach(([k,v])=>txt(dl,k,v));c.append(dl);const link=secureLink(a.evidencia,'Ver evidencia oficial');if(link)c.append(link);c.append(btn('Gestionar investigación',()=>evInvestigar(id),false,true));
+      [['Fecha',a.fecha?date(a.fecha):''],['Hora',a.hora],['Tipo',a.tipo],['Clasificación',a.clasificacion],['Planta',a.planta],['Área',a.area],['Lugar',a.lugar],['Persona',a.persona],['Cargo',a.cargo],['Equipo',a.equipo],['Descripción',a.descripcion],['Lesión',a.lesion],['Tipo de lesión',a.tipoLesion],['Parte afectada',a.parte],['Daño',a.dano],['Detalle del daño',a.detalleDano],['Días perdidos',a.dias],['Riesgo',a.riesgo],['Requiere investigación',a.requiereInvestigacion],['Causa inmediata',a.causa],['Causa básica',a.causaBasica],['Responsable',a.responsable],['Fecha límite',a.fechaLimite],['Cierre',a.cierre],['Acción inmediata',a.accion],['Requiere correctiva',a.requiereCorrectiva],['Reportado por',a.reportado],['Observaciones',a.observaciones]].forEach(([k,v])=>txt(dl,k,v));c.append(dl);const link=secureLink(a.evidencia,'Ver evidencia oficial');if(link)c.append(link);c.append(btn('Gestionar investigación',()=>evInvestigar(id),false,true),btn(a.estado==='Cerrada'?'Consultar informe de investigación':'Cierre e informe de investigación',()=>evCierre(id),true,true));
       const ac=card('Acciones correctivas vinculadas');if(a.requiereCorrectiva==='Sí')ac.append(btn('Agregar acción correctiva',()=>evAccion(id),false,true));else ac.append(el('p','cap-muted','Para agregar una acción, el evento debe indicar que requiere acción correctiva.'));if(!r.acciones?.length)ac.append(el('p','cap-muted','No hay acciones vinculadas.'));else r.acciones.forEach(x=>{const i=el('section','cap-card');i.append(el('h3','',x.id));const d=el('dl','cap-detail');[['Hallazgo',x.hallazgo],['Acción',x.accion],['Responsable',x.responsable],['Compromiso',x.compromiso],['Prioridad',x.prioridad],['Estado',x.estado],['Avance',x.avance],['Cierre',x.cierre],['Eficacia',x.eficacia]].forEach(([k,v])=>txt(d,k,v));i.append(d);const l=secureLink(x.evidencia,'Ver evidencia');if(l)i.append(l);i.append(btn('Gestionar acción',()=>evAccion(id,x.id),true,true));ac.append(i);});
-      view.append(el('p','cap-muted','El cierre definitivo de la investigación se gestiona todavía en el Sistema Integrado.'));
+      const fin=card('Cierre e informe');fin.append(el('p','cap-muted','Consulta el informe existente o confirma el cierre definitivo. Las acciones correctivas mantienen su seguimiento.'),btn('Cierre e informe de investigación',()=>evCierre(id),false,true));
     }
   }catch(e){if(active(g)){st.textContent=e.message;if(!st.isConnected)view.append(st);view.append(btn('Reintentar',()=>evDetalle(id),true,true));}}
 }
@@ -5681,6 +5683,50 @@ async function evAccion(id,accionId=''){
   }catch(err){if(active(g)){st.textContent=err.message;if(!st.isConnected)view.append(st);view.append(btn('Reintentar',()=>evAccion(id,accionId),true,true));}}
 }
 
+async function evCierre(id){
+  if(!evSession())return;
+  const g=header('Cierre e informe de investigación',()=>evDetalle(id),'← Volver al evento');
+  const st=el('p','cap-status','Consultando expediente original…');view.append(st);
+  try{
+    const r=await window.SISO_evCierreFormulario(token,id);if(!active(g)||!evCheck(r))return;
+    if(!r.evento||!Array.isArray(r.acciones)||!Array.isArray(r.bloqueos))throw Error('Respuesta de investigación incompleta.');
+    st.remove();const a=r.evento,c=card(a.id),dl=el('dl','cap-detail');dl.style.gridTemplateColumns='1fr';
+    [['Tipo',a.tipo],['Planta',a.planta],['Estado de investigación',a.estado],['Fecha de cierre',a.fechaCierre],['Responsable',a.responsable],['Causa inmediata',a.causa],['Causa básica',a.causaBasica],['Riesgo',a.riesgo],['Acción inmediata',a.accion],['Requiere acción correctiva',a.correctiva]].forEach(([k,v])=>txt(dl,k,v));c.append(dl);
+    const act=card('Acciones correctivas vinculadas');act.append(el('p','cap-status',r.acciones.length+' acciones · '+r.pendientes+' pendientes de cierre o verificación'),el('p','cap-muted','Cerrar la investigación no cierra ni modifica las acciones correctivas. Continuarán su seguimiento independiente.'));
+    r.acciones.forEach(x=>{const d=el('dl','cap-detail');d.style.gridTemplateColumns='1fr';[['Acción',x.id+' · '+x.accion],['Responsable',x.responsable],['Fecha de compromiso',x.fecha],['Estado',x.estado],['Eficacia',x.eficacia]].forEach(([k,v])=>txt(d,k,v));act.append(d);});
+    const inf=card('Informe original');
+    function enlaces(box,data){const pdf=secureLink(data.pdf,'Abrir informe PDF'),doc=secureLink(data.documento,'Abrir documento de investigación');if(pdf)box.append(pdf);if(doc)box.append(doc);return Boolean(pdf);}
+    const disponible=enlaces(inf,r);
+    if(a.estado==='Cerrada'||a.fechaCierre){
+      inf.append(el('p','cap-muted','Investigación cerrada. No se permite generar un segundo informe ni reenviar correos desde esta pantalla.'));
+      if(!disponible)inf.append(el('p','cap-muted','No se encontró el PDF en el expediente original o no está disponible.'));
+      const d=el('dl','cap-detail');[['Para informe',r.para],['CC informe',r.cc],['Informe enviado',r.enviado||'Sin constancia de envío']].forEach(([k,v])=>txt(d,k,v));inf.append(d,btn('Volver al detalle',()=>evDetalle(id),true,true));return;
+    }
+    if(!r.puedeCerrar){
+      inf.append(el('p','cap-muted','Antes de cerrar la investigación:'));
+      const list=el('ul');r.bloqueos.forEach(x=>list.append(el('li','',x)));inf.append(list,btn('Gestionar investigación',()=>evInvestigar(id),true,true),btn('Volver a acciones y detalle',()=>evDetalle(id),true,true));return;
+    }
+    inf.append(el('p','cap-muted','Al confirmar se generarán el documento y PDF con el formato original, en la carpeta del evento, y se registrará el cierre en Base de eventos.'));
+    const f=el('form');inf.append(f);
+    const para=evText(f,'Para informe (opcional)',1500,false,true,r.para||'');para.placeholder='nombre@gprovivienda.com';
+    const cc=evText(f,'CC informe (opcional)',1500,false,true,r.cc||'');cc.placeholder='nombre@gprovivienda.com';
+    f.append(el('p','cap-muted','Usa correos corporativos separados por comas. Si no indicas destinatarios, se guardará el PDF sin enviar correo.'));
+    function confirmar(t){const label=el('label');label.style.cssText='display:flex;align-items:flex-start;gap:10px;margin:12px 0';const box=el('input');box.type='checkbox';box.style.cssText='width:auto;flex:0 0 auto;margin-top:4px';label.append(box,el('span','',t));f.append(label);return box;}
+    const check=confirmar('Confirmo que revisé la investigación, sus causas y acciones y deseo cerrarla definitivamente.');check.required=true;
+    const mail=confirmar('Confirmo que los destinatarios indicados están autorizados a recibir el informe PDF adjunto.');
+    const mode=()=>{mail.required=Boolean(para.value.trim());mail.disabled=!mail.required;if(mail.disabled)mail.checked=false;};para.oninput=mode;mode();
+    const msg=el('p','cap-error');msg.setAttribute('role','alert');const b=el('button','cap-full','Cerrar investigación y generar informe');b.type='submit';f.append(msg,b);
+    f.onsubmit=async e=>{e.preventDefault();if(b.disabled||!active(g)||!evSession())return;if(!check.checked||(para.value.trim()&&!mail.checked)){msg.textContent='Confirma el cierre y, si corresponde, el envío de correo.';return;}if(cc.value.trim()&&!para.value.trim()){msg.textContent='Agrega un destinatario principal antes de indicar copias.';return;}
+      b.disabled=true;b.textContent='Generando informe y registrando cierre…';msg.textContent='No cierres ni actualices la aplicación mientras se procesa.';
+      try{
+        const rr=await window.SISO_evCierreConfirmar({token,id,revision:r.revision,confirmado:check.checked,para:para.value.trim().replace(/\r?\n/g,','),cc:cc.value.trim().replace(/\r?\n/g,','),confirmarCorreo:mail.checked});
+        if(!active(g)||!evCheck(rr))return;
+        header('Investigación cerrada',()=>evDetalle(id),'← Volver al evento');const ok=card(id);ok.append(el('p','cap-status',rr.mensaje),el('p','cap-muted','Correo: '+(rr.correo||'Sin confirmación')));enlaces(ok,rr);ok.append(btn('Volver al detalle',()=>evDetalle(id),false,true));
+      }catch(err){if(active(g)){msg.textContent=err.message+' Actualiza el expediente antes de intentar nuevamente; no repitas el envío.';b.textContent='Operación no confirmada';f.append(btn('Actualizar expediente',()=>evCierre(id),true,true));}}
+    };
+  }catch(err){if(active(g)){st.textContent=err.message;if(!st.isConnected)view.append(st);view.append(btn('Actualizar expediente',()=>evCierre(id),true,true));}}
+}
+
 async function evInvestigar(id){
   if(!evSession())return;
   const g=header('Investigación del evento',()=>evDetalle(id),'← Volver al detalle');
@@ -5730,7 +5776,7 @@ async function evInvestigar(id){
         const rr=await window.SISO_evInvGuardar({token,id,revision:a.revision,confirmado:true,investigar:investigar.value,correctiva:correctiva.value,estado:estado.value,causa:causa.value.trim(),causaBasica:basica.value.trim(),responsable:responsable.value.trim(),accion:accion.value.trim(),fechaLimite:fecha.value});
         if(!active(g)||!evCheck(rr))return;
         header('Investigación guardada',()=>evDetalle(id),'← Volver al detalle');
-        const ok=card(id);ok.append(el('p','cap-status',rr.mensaje||'Investigación actualizada en el Sistema Integrado.'),btn('Volver al detalle',()=>evDetalle(id),false,true),btn('Continuar editando',()=>evInvestigar(id),true,true));
+        const ok=card(id);ok.append(el('p','cap-status',rr.mensaje||'Investigación actualizada en el Sistema Integrado.'),btn('Volver al detalle',()=>evDetalle(id),false,true),btn('Continuar editando',()=>evInvestigar(id),true,true),btn('Ir a cierre e informe',()=>evCierre(id),true,true));
       }catch(err){if(active(g))msg.textContent=err.message+' Si el guardado no se confirmó, vuelve al detalle para comprobar los datos antes de reintentar.';}
       finally{if(active(g)){b.disabled=false;b.textContent='Guardar investigación';}}
     };
