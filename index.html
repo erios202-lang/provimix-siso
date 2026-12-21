@@ -227,7 +227,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
     ["CEPP_procesarFactura",2],["CEPP_prevalidarConfirmacion",3],
     ["CEPP_confirmarCompraHistorica",3]
   ]);
-  const permitidos = new Set(["pwaEventoFormulario","pwaEventoAvisar","pwaEventoGestion","pwaEventoDetalle","pwaEventoFoto","pwaEventoRevisar","pwaEventoRegistroFormulario","pwaEventoRegistrar","pwaEventoInvestigacionFormulario","pwaEventoInvestigacionGuardar","pwaEventoAccionFormulario","pwaEventoAccionCrear","pwaEventoAccionGuardar","pwaEventoCierreFormulario","pwaEventoCierreConfirmar","pwaEventoVistaPrevia","pwaInduccionesGestion","pwaInduccionFormulario","pwaInduccionGuardar","pwaInduccionPDF","pwaLeccionesInicio","pwaLeccionesGestion","pwaLeccionesFuentes","pwaLeccionFuente","pwaLeccionGuardar","pwaLeccionMaterial","pwaTipsInicio","pwaTipsGestion","pwaTipGuardar","pwaTipMaterial","pwaCharlasInicio","pwaCharlas","ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","ptValidarSISO","ptAreaDecision","ptFinalSISO","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
+  const permitidos = new Set(["pwaEventoFormulario","pwaEventoAvisar","pwaEventoGestion","pwaEventoDetalle","pwaEventoFoto","pwaEventoRevisar","pwaEventoRegistroFormulario","pwaEventoRegistrar","pwaEventoInvestigacionFormulario","pwaEventoInvestigacionGuardar","pwaEventoAccionFormulario","pwaEventoAccionCrear","pwaEventoAccionGuardar","pwaEventoCierreFormulario","pwaEventoCierreConfirmar","pwaEventoVistaPrevia","pwaInduccionesGestion","pwaInduccionFormulario","pwaInduccionGuardar","pwaInduccionPDF","pwaInduccionVistaPrevia","pwaLeccionesInicio","pwaLeccionesGestion","pwaLeccionesFuentes","pwaLeccionFuente","pwaLeccionGuardar","pwaLeccionMaterial","pwaTipsInicio","pwaTipsGestion","pwaTipGuardar","pwaTipMaterial","pwaCharlasInicio","pwaCharlas","ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","ptValidarSISO","ptAreaDecision","ptFinalSISO","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
   async function pedir(accion,datos,maxMs=25000) {
     if (!permitidos.has(accion)) throw new Error("Operación no autorizada.");
     const body=JSON.stringify({accion,...datos});
@@ -297,6 +297,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
   window.SISO_indFormulario=token=>pedir("pwaInduccionFormulario",{token},30000);
   window.SISO_indGuardar=d=>pedir("pwaInduccionGuardar",d,300000);
   window.SISO_indPDF=(token,id)=>pedir("pwaInduccionPDF",{token,id},60000);
+  window.SISO_indVistaPrevia=d=>pedir("pwaInduccionVistaPrevia",d,120000);
   window.SISO_ptGestionIniciar=pin=>pedir("ptGestionIniciar",{pin},30000);
   window.SISO_ptConsultar=token=>pedir("ptConsultar",{token},25000);
   window.SISO_ptCerrar=token=>pedir("ptCerrar",{token},15000);
@@ -5916,6 +5917,30 @@ async function indFormulario(sim){if(!indSession())return;const g=header(sim?'Si
       if(data.temas[11]!=='Impartido'){warn.textContent='Debes impartir las seis reglas de seguridad.';return;}if(data.resultado==='Validada'&&data.temas.includes('Pendiente')){warn.textContent='No se puede validar con temas pendientes.';return;}if((data.resultado==='Requiere refuerzo'||data.temas.includes('No aplica')||data.temas.includes('Pendiente')||data.calificaciones.includes(0))&&!data.observaciones){warn.textContent='Indica el refuerzo o la justificación en observaciones.';return;}indFirmar(r,data,sim);};
   }catch(e){if(active(g)){st.textContent=e.message;view.append(btn('Reintentar',()=>indFormulario(sim),true,true));}}
 }
+function indEnsayoCompletado(data,sig){
+  const g=header('Simulación completada',()=>indGestion(),'← Volver a gestión'),ok=card('Prueba completada');
+  ok.append(el('p','cap-tip-success','Primero firmó el trabajador y al final el jefe SISO. No se registraron datos ni se enviaron correos.'),el('p','cap-muted','Puedes generar una copia de ensayo con ambas firmas y el mismo formato de la constancia oficial. Estará marcada PRUEBA y no tendrá un consecutivo oficial.'));
+  const st=el('p','cap-status');st.setAttribute('role','status');const links=el('div','cap-share-downloads');
+  const generate=btn('Vista previa PDF de ensayo',async()=>{
+    if(generate.disabled||!active(g)||!indSession())return;
+    generate.disabled=true;generate.textContent='Generando PDF de prueba…';st.textContent='Preparando las hojas y las dos firmas.';
+    try{
+      const r=await window.SISO_indVistaPrevia({...data,token,firmaSiso:sig,confirmado:true,simulacion:true});
+      if(!active(g)||!indSession()||!indCheck(r))return;
+      if(r.mime!=='application/pdf'||typeof r.base64!=='string'||r.base64.length>Math.ceil(10*1024*1024/3)*4||!r.base64.startsWith('JVBERi0'))throw Error('PDF de ensayo no válido.');
+      const bytes=Uint8Array.from(atob(r.base64),x=>x.charCodeAt(0)),blob=new Blob([bytes],{type:'application/pdf'}),u=URL.createObjectURL(blob);tipMediaURLs.push(u);
+      const open=el('a','cap-link cap-share-download','Abrir PDF de prueba');open.href=u;open.target='_blank';open.rel='noopener noreferrer';
+      const down=el('a','cap-link cap-share-download','Descargar PDF de prueba');down.href=u;down.download='PRUEBA - Induccion SISO.pdf';
+      links.replaceChildren(open,down);
+      if(typeof File==='function'&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'){
+        const file=new File([blob],'PRUEBA - Induccion SISO.pdf',{type:'application/pdf'});
+        if(navigator.canShare({files:[file]}))links.append(btn('Compartir PDF / Imprimir',async()=>{try{await navigator.share({files:[file]});}catch(e){if(e.name!=='AbortError'&&active(g))st.textContent='Abre o descarga el PDF y utiliza las opciones de impresión del dispositivo.';}},true,true));
+      }
+      generate.hidden=true;generate.style.display='none';st.textContent='PDF listo. Ábrelo o descárgalo para imprimir. No es una constancia oficial.';
+    }catch(e){if(active(g)){generate.disabled=false;generate.textContent='Reintentar vista previa PDF';st.textContent=e.message||'No se pudo generar el PDF.';}}
+  },false,true);
+  ok.append(generate,st,links,btn('Volver a gestión',()=>indGestion(),true,true));
+}
 function indFirmar(r,data,sim){if(!indSession())return;const g=header(sim?'Simulación: revisión y firmas':'Revisión y firmas',()=>{if(confirm('Salir descartará los datos y firmas todavía no guardados. ¿Continuar?'))indGestion();},'← Salir sin guardar');
   if(sim)view.append(el('p','cap-tip-success','SIMULACIÓN · NO SE GUARDA NINGÚN REGISTRO.'));
   const c=card('Revisar registro'),dl=el('dl','cap-detail');dl.style.gridTemplateColumns='1fr';[['Trabajador',data.nombre],['Fecha',date(data.fecha)],['Tipo',data.tipo],['Empresa',data.empresa],['Planta',data.planta],['Cargo',data.cargo],['Evaluación',data.calificaciones.reduce((n,x)=>n+x,0)+'/10'],['Resultado SISO',data.resultado],['Observaciones',data.observaciones]].forEach(([k,v])=>txt(dl,k,v));c.append(dl);
@@ -5925,7 +5950,7 @@ function indFirmar(r,data,sim){if(!indSession())return;const g=header(sim?'Simul
   const a=card('Firma final del jefe SISO');a.hidden=true;a.style.display='none';a.append(el('p','cap-muted','Elier Ríos · Revisión, evaluación y validación final.'));const siso=indFirma(a,'Firma manuscrita SISO');const cf=indCheckBox(a,'Confirmo que revisé los temas, la evaluación y las firmas; deseo registrar el resultado seleccionado.');let pinFinal=null;if(!sim){pinFinal=tipField(a,'Confirma tu PIN SISO para la aprobación final',tipInput('password'));pinFinal.inputMode='numeric';pinFinal.maxLength=4;pinFinal.autocomplete='off';pinFinal.pattern='[0-9]{4}';}const note=el('p','cap-error');note.setAttribute('role','alert');a.append(note);
   const save=btn(sim?'Completar simulación':'Registrar inducción y generar PDF',async()=>{
     if(save.disabled||!active(g)||!indSession())return;if(!data.recibido||!cf.checked||!siso.valid()){note.textContent='Confirma la revisión y registra la firma SISO.';return;}const sig=siso.data();if(sig===data.firmaTrabajador){note.textContent='Las dos firmas deben registrarse por separado.';return;}
-    if(sim){header('Simulación completada',()=>indGestion(),'← Volver a gestión');const ok=card('Prueba completada');ok.append(el('p','cap-tip-success','Primero firmó el trabajador y al final el jefe SISO. No se registraron datos ni se enviaron correos.'),btn('Volver a gestión',()=>indGestion(),false,true));return;}
+    if(sim){indEnsayoCompletado(data,sig);return;}
     const pin=pinFinal.value.trim();if(!/^[0-9]{4}$/.test(pin)){note.textContent='Ingresa tu PIN SISO de cuatro dígitos.';return;}pinFinal.value='';save.disabled=true;save.textContent='Generando expediente privado…';note.className='cap-muted';note.textContent='No cierres ni actualices la aplicación mientras se guarda.';
     try{const rr=await window.SISO_indGuardar({...data,token,pinFinal:pin,firmaSiso:sig,confirmado:true});if(!active(g)||!indCheck(rr))return;header('Inducción registrada',()=>indGestion(),'← Volver a gestión');const ok=card(rr.id);ok.append(el('p','cap-tip-success',rr.mensaje),btn('Consultar constancia PDF',()=>indConstancia(rr.id),false,true),btn('Volver al historial',()=>indGestion(),true,true));}
     catch(e){if(active(g)){note.className='cap-error';note.textContent=e.message+' Revisa el historial antes de intentar nuevamente. Si no aparece, puedes reintentar desde este mismo formulario.';save.disabled=false;save.textContent='Reintentar guardado';}}
