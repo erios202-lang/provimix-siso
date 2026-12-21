@@ -227,7 +227,7 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
     ["CEPP_procesarFactura",2],["CEPP_prevalidarConfirmacion",3],
     ["CEPP_confirmarCompraHistorica",3]
   ]);
-  const permitidos = new Set(["pwaEventoFormulario","pwaEventoAvisar","pwaEventoGestion","pwaEventoDetalle","pwaEventoFoto","pwaEventoRevisar","pwaLeccionesInicio","pwaLeccionesGestion","pwaLeccionesFuentes","pwaLeccionFuente","pwaLeccionGuardar","pwaLeccionMaterial","pwaTipsInicio","pwaTipsGestion","pwaTipGuardar","pwaTipMaterial","pwaCharlasInicio","pwaCharlas","ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","ptValidarSISO","ptAreaDecision","ptFinalSISO","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
+  const permitidos = new Set(["pwaEventoFormulario","pwaEventoAvisar","pwaEventoGestion","pwaEventoDetalle","pwaEventoFoto","pwaEventoRevisar","pwaEventoRegistroFormulario","pwaEventoRegistrar","pwaLeccionesInicio","pwaLeccionesGestion","pwaLeccionesFuentes","pwaLeccionFuente","pwaLeccionGuardar","pwaLeccionMaterial","pwaTipsInicio","pwaTipsGestion","pwaTipGuardar","pwaTipMaterial","pwaCharlasInicio","pwaCharlas","ptGestionIniciar","ptConsultar","ptCerrar","ptFormulario","ptDetalle","ptGuardarPublico","ptAreaEnlace","ptAreaDetalle","ptValidarSISO","ptAreaDecision","ptFinalSISO","pwaIndicadoresInicio","pwaIndicadores","pwaEstado","saIniciarGestion","saCerrarGestion","consultarReportesSA","guardarGestionSA","guardarReporte",...consultas.keys(),...operacionesEPP.keys()]);
   async function pedir(accion,datos,maxMs=25000) {
     if (!permitidos.has(accion)) throw new Error("Operación no autorizada.");
     const body=JSON.stringify({accion,...datos});
@@ -283,6 +283,8 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
   window.SISO_evDetalle=(token,id)=>pedir("pwaEventoDetalle",{token,id},30000);
   window.SISO_evFoto=(token,id)=>pedir("pwaEventoFoto",{token,id},90000);
   window.SISO_evRevisar=d=>pedir("pwaEventoRevisar",d,30000);
+  window.SISO_evRegistroFormulario=(token,id)=>pedir("pwaEventoRegistroFormulario",{token,id},30000);
+  window.SISO_evRegistrar=d=>pedir("pwaEventoRegistrar",d,90000);
   window.SISO_ptGestionIniciar=pin=>pedir("ptGestionIniciar",{pin},30000);
   window.SISO_ptConsultar=token=>pedir("ptConsultar",{token},25000);
   window.SISO_ptCerrar=token=>pedir("ptCerrar",{token},15000);
@@ -5562,11 +5564,12 @@ function evRender(message=''){
   if(!evSession()||!evData)return;header('Gestión de incidentes y accidentes',evMenu,'← Volver a Incidentes y Accidentes');
   const tools=el('div','cap-tools');tools.append(btn('Actualizar',()=>evGestion(),true),btn('Cerrar sesión',evMenu,true));view.append(tools);
   if(message)view.append(el('p','cap-status',message));
+  view.append(btn('Registrar evento oficial',()=>evRegistro(),false,true));
   const pending=evData.avisos.filter(a=>['PENDIENTE','EN REVISIÓN'].includes(a.estado)).length;
   const stats=card('Resumen');const dl=el('dl','cap-detail');txt(dl,'Avisos por revisar',pending);txt(dl,'Eventos oficiales',evData.eventos.length);stats.append(dl);
   const nav=el('div','cap-grid');nav.append(btn('Avisos recibidos ('+evData.avisos.length+')',()=>{evTab='avisos';evQuery='';evFilter='todos';evRender();},evTab!=='avisos'),btn('Eventos oficiales ('+evData.eventos.length+')',()=>{evTab='eventos';evQuery='';evFilter='todos';evRender();},evTab!=='eventos'));view.append(nav);
   const c=card(evTab==='avisos'?'Bandeja de avisos':'Registro oficial');
-  c.append(el('p','cap-muted',evTab==='avisos'?'Los avisos de trabajadores se conservan separados hasta que SISO determine su clasificación.':'Consulta de eventos y acciones correctivas del Sistema Integrado.'));
+  c.append(el('p','cap-muted',evTab==='avisos'?'Los avisos de trabajadores se conservan separados hasta que SISO determine su clasificación.':'Consulta y registro de eventos oficiales del Sistema Integrado.'));
   const search=tipInput('search',evQuery);search.placeholder='Buscar por código, planta o tipo';tipField(c,'Buscar',search);
   let sel=null;if(evTab==='avisos'){sel=tipField(c,'Estado',tipSelect([['todos','Todos'],...['PENDIENTE','EN REVISIÓN','VINCULADO','DUPLICADO','NO CORRESPONDE'].map(v=>[v,v])],evFilter));}
   const list=el('div');c.append(list);
@@ -5582,7 +5585,7 @@ async function evDetalle(id){
     const a=r.aviso||r.evento;if(!a)throw Error('No se encontró el registro.');const c=card(a.id);c.append(el('span','cap-pill',a.estado||'Sin estado'));const dl=el('dl','cap-detail');dl.style.gridTemplateColumns='1fr';
     if(r.aviso){[['Recibido',a.recibido],['Notificación preliminar',a.notificacion||'Sin confirmación'],['Fecha',a.fecha?date(a.fecha):''],['Hora',a.hora],['Planta o proyecto',a.planta],['Ubicación',a.ubicacion],['Tipo reportado',a.tipo],['Lesión reportada',a.lesion],['Descripción',a.descripcion],['Acción inmediata',a.accion],['Reportado por',a.nombre||'Sin identificar'],['Contacto',a.contacto],['Evento oficial vinculado',a.evento]].forEach(([k,v])=>txt(dl,k,v));c.append(dl);
       if(a.foto){const box=card('Evidencia fotográfica');const fb=btn('Ver fotografía',async()=>{if(fb.disabled||!evSession())return;fb.disabled=true;const s=el('p','cap-muted','Cargando fotografía…');box.append(s);try{const f=await window.SISO_evFoto(token,id);if(!active(g)||!evCheck(f))return;if(!['image/jpeg','image/png','image/webp'].includes(f.mime)||typeof f.base64!=='string')throw Error('Archivo no válido.');const u=URL.createObjectURL(new Blob([Uint8Array.from(atob(f.base64),x=>x.charCodeAt(0))],{type:f.mime}));tipMediaURLs.push(u);const img=el('img');img.src=u;img.alt='Evidencia del aviso';img.style.cssText='width:100%;height:auto;border-radius:10px';box.append(img);s.remove();fb.remove();}catch(e){if(active(g)){s.textContent=e.message;fb.disabled=false;}}},true,true);box.append(fb);}
-      const review=card('Revisión SISO'),form=el('form');review.append(el('p','cap-muted','Antes de crear un evento oficial, comprueba si ya está registrado. Si corresponde un nuevo evento, utiliza la Base de eventos original; su consecutivo y correo oficial se generan con la automatización existente. Luego vuelve, actualiza y vincula el aviso al ID generado.'));const original=secureLink('https://docs.google.com/spreadsheets/d/1HftTASrnJMvU6u_IxxAsyaCjiBkJ8AmpTZu2Opc_DFM/edit?gid=0#gid=0','Abrir Base de eventos original');if(original)review.append(original);review.append(form);
+      const review=card('Revisión SISO'),form=el('form');review.append(el('p','cap-muted','Comprueba si el aviso ya corresponde a un evento oficial. Vincula el existente o conviértelo en un nuevo evento después de verificarlo.'));const original=secureLink('https://docs.google.com/spreadsheets/d/1HftTASrnJMvU6u_IxxAsyaCjiBkJ8AmpTZu2Opc_DFM/edit?gid=0#gid=0','Abrir Base de eventos original');if(original)review.append(original);if(['PENDIENTE','EN REVISIÓN'].includes(a.estado)&&!a.evento)review.append(btn('Convertir aviso en evento oficial',()=>evRegistro(id),false,true));review.append(form);
       const estado=tipField(form,'Estado de revisión',tipSelect(['PENDIENTE','EN REVISIÓN','VINCULADO','DUPLICADO','NO CORRESPONDE'].map(v=>[v,v]),a.estado));
       const ref=tipField(form,'Vincular a un evento oficial existente',tipSelect([['','Sin vínculo'],...evData.eventos.map(e=>[e.id,e.id+' · '+e.tipo+' · '+e.planta])],a.evento||''));
       const note=evText(form,'Nota de revisión SISO',1000,false,true,a.nota||'');
@@ -5597,6 +5600,56 @@ async function evDetalle(id){
     }
   }catch(e){if(active(g)){st.textContent=e.message;if(!st.isConnected)view.append(st);view.append(btn('Reintentar',()=>evDetalle(id),true,true));}}
 }
+
+async function evRegistro(id=''){
+  if(!evSession())return;
+  const back=()=>id?evDetalle(id):evRender();
+  const g=header(id?'Convertir aviso en evento oficial':'Registrar evento oficial',back,'← Volver a gestión');
+  const st=el('p','cap-status','Consultando los catálogos del Sistema Integrado…');view.append(st);
+  try{
+    const r=await window.SISO_evRegistroFormulario(token,id);if(!active(g)||!evCheck(r))return;
+    if(!r.catalogos||!r.nonce||!Array.isArray(r.eventos))throw Error('Formulario no disponible.');
+    st.remove();const a=r.aviso||{},cat=r.catalogos,fields={};
+    const c=card('Datos verificados por SISO'),f=el('form');c.append(f);
+    if(id){const d=el('p','cap-muted','Aviso de origen: '+a.id+'. Los datos precargados son preliminares; revísalos antes de registrar. La fotografía del aviso queda disponible en su ficha privada.');f.append(d);}
+    const choose=(k,label,options,required=true,value='')=>{const x=tipField(f,label,tipSelect(evOptions(options),options.includes(value)?value:''));x.required=required;fields[k]=x;return x;};
+    const input=(k,label,max,required=false,multi=false,value='')=>fields[k]=evText(f,label,max,required,multi,String(value||''));
+    const day=fields.fecha=tipField(f,'Fecha del evento *',tipInput('date',a.fecha||r.hoy));day.required=true;day.max=r.hoy;
+    fields.hora=tipField(f,'Hora del evento',tipInput('time',/^\d{2}:\d{2}$/.test(a.hora||'')?a.hora:''));
+    choose('tipo','Tipo de evento *',cat.tipo,true,a.tipo==='Incidente'?'Incidente':'');
+    choose('clasificacion','Clasificación *',cat.clasificacion);
+    choose('empresa','Empresa *',cat.empresa,true,cat.empresa.includes('PROVIMIX PANAMÁ')?'PROVIMIX PANAMÁ':'');
+    const planta=choose('planta','Planta o proyecto *',cat.planta,true,({'Pacora':'Planta Pacora','Vacamonte / Montelimar':'Planta Vacamonte','Penonomé':'Planta Penonomé','Blau':'Planta Blau'})[a.planta]||'');
+    choose('area','Área *',cat.area);
+    input('lugar','Ubicación específica *',180,true,false,a.ubicacion);
+    input('descripcion','Descripción del evento *',2000,true,true,a.descripcion);
+    input('accion','Acción inmediata tomada',1000,false,true,a.accion);
+    const posibles=el('div','cap-card');f.append(posibles);
+    function coincidencias(){posibles.replaceChildren(el('h3','','Comprobación de duplicados'));const hits=r.eventos.filter(x=>x.fecha===day.value&&x.planta===planta.value);posibles.append(el('p','cap-muted',!planta.value?'Selecciona la planta para revisar coincidencias.':hits.length?'Existen eventos en la misma fecha y planta. Si es el mismo evento, vuelve al aviso y vincúlalos, sin registrar otro.':'No se encontraron eventos de esa fecha y planta. Revisa igualmente el registro oficial.'));hits.forEach(e=>posibles.append(el('p','',e.id+' · '+e.tipo+' · '+e.estado)));}
+    day.onchange=coincidencias;planta.onchange=coincidencias;coincidencias();
+    f.append(el('h3','','Personas y consecuencias'));
+    input('persona','Persona involucrada',120);input('cargo','Cargo',100);choose('personal','Tipo de personal',cat.personal,false);input('equipo','Vehículo o equipo',120);
+    choose('lesion','¿Hubo lesión? *',cat.siNo);input('tipoLesion','Tipo de lesión',120);input('parte','Parte del cuerpo afectada',120);
+    choose('dano','¿Hubo daño material? *',cat.siNo);input('detalleDano','Detalle del daño',300);
+    const dias=fields.dias=tipField(f,'Días perdidos (si se conocen)',tipInput('number'));dias.min='0';dias.max='10000';dias.step='1';
+    f.append(el('h3','','Evaluación y seguimiento'));
+    choose('riesgo','Nivel de riesgo *',cat.riesgo);choose('investigar','¿Requiere investigación? *',cat.siNo);choose('correctiva','¿Requiere acción correctiva? *',cat.siNo);
+    input('causa','Causa inmediata (si se conoce)',1000,false,true);input('causaBasica','Causa básica (si se conoce)',1000,false,true);
+    input('responsable','Responsable de investigación',120);fields.fechaLimite=tipField(f,'Fecha límite de investigación',tipInput('date'));
+    input('reportado','Reportado por',120,false,false,a.nombre);input('observaciones','Observaciones',1000,false,true);
+    f.append(el('p','cap-muted','Se guardará en la Base de eventos original, con su número SISO y expediente. El correo oficial se enviará según las reglas ya configuradas. El aviso preliminar no se vuelve a enviar.'));
+    const consent=el('label','cap-check'),ck=tipInput('checkbox');ck.required=true;consent.style.cssText='display:flex;align-items:flex-start;gap:10px;margin:12px 0;padding:12px;background:#f1ebf8;border-radius:10px';ck.style.cssText='width:22px;height:22px;flex:0 0 22px;margin:0';consent.append(ck,el('span','','Verifiqué los datos, descarté un duplicado y autorizo el registro oficial y su notificación correspondiente.'));f.append(consent);
+    const msg=el('p','cap-error');msg.setAttribute('role','alert');const b=el('button','cap-full','Registrar evento oficial');b.type='submit';f.append(msg,b);
+    f.onsubmit=async e=>{e.preventDefault();if(b.disabled||!active(g)||!evSession()||!f.reportValidity())return;if(!ck.checked)return;
+      b.disabled=true;b.textContent='Registrando en el Sistema Integrado…';msg.textContent='';
+      const data={token,id,nonce:r.nonce,confirmado:true};Object.keys(fields).forEach(k=>data[k]=fields[k].value.trim());
+      try{const z=await window.SISO_evRegistrar(data);if(!active(g))return;if(!evCheck(z))return;header('Evento registrado',()=>{evTab='eventos';evGestion();},'← Volver a gestión');const done=card(z.id);done.append(el('span','cap-pill',z.yaExistia?'Registro ya existente':'Registro oficial'),el('p','cap-muted','Correo oficial: '+z.alerta),el('p','cap-muted','Expediente: '+(z.expediente?'Creado':'Pendiente de confirmar')));if(id)done.append(el('p','','Aviso vinculado al evento oficial.'));if(z.advertencia)done.append(el('p','cap-error',z.advertencia));done.append(btn('Ver evento oficial',async()=>{evTab='eventos';await evGestion();if(evData)evDetalle(z.id);},false,true),btn('Volver a gestión',()=>{evTab='eventos';evGestion();},true,true));
+      }catch(e){if(active(g)){msg.textContent=e.message+' Si no se confirmó el guardado, conserva este formulario y reintenta aquí; no crees otro registro.';}}
+      finally{if(active(g)){b.disabled=false;b.textContent='Registrar evento oficial';}}
+    };
+  }catch(e){if(active(g)){st.textContent=e.message;if(!st.isConnected)view.append(st);view.append(btn('Reintentar',()=>evRegistro(id),true,true));}}
+}
+
 window.abrirIncidentesPWA=function(){if(view?.isConnected)return;logout();window.SISO_cerrarConsultaDesarrollo();view=el('section');view.id='capNative';root.replaceChildren(view);evTab='avisos';evQuery='';evFilter='todos';evMenu();};
 
 window.abrirCapacitacionPWA=function(){if(view?.isConnected)return;logout();window.SISO_cerrarConsultaDesarrollo();view=el('section');view.id='capNative';root.replaceChildren(view);menu();};
