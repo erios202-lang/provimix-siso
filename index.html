@@ -1126,11 +1126,11 @@ body{overflow:visible}
     <p id="eppStockAjEstado" role="status"></p>
     <form id="eppStockAjForm" hidden>
       <div class="epp-reg-grid">
-        <label>Tipo de ajuste<select id="eppStockAjTipo" required><option value="ENTRADA">Entrada manual</option><option value="SALIDA">Salida manual</option></select></label>
+        <label>Tipo de ajuste<select id="eppStockAjTipo" required><option value="ENTRADA">Entrada manual</option><option value="SALIDA">Salida manual</option><option value="VALORACION">Regularizar costo pendiente</option></select></label>
         <label>Almacén<select id="eppStockAjAlmacen" required></select></label>
         <label>Artículo<select id="eppStockAjArticulo" required></select></label>
         <label>Talla<input id="eppStockAjTalla" maxlength="32" required placeholder="Talla física"></label>
-        <label>Cantidad<input id="eppStockAjCantidad" type="number" inputmode="numeric" min="1" max="1000000" step="1" required></label>
+        <label id="eppStockAjCantidadLabel">Cantidad<input id="eppStockAjCantidad" type="number" inputmode="numeric" min="1" max="1000000" step="1" required></label>
         <label id="eppStockAjCostoLabel">Costo unitario (USD)<input id="eppStockAjCosto" type="number" inputmode="decimal" min="0" max="1000000" step="0.0001" required></label>
         <label>Motivo<select id="eppStockAjMotivo" required></select></label>
       </div>
@@ -1169,7 +1169,7 @@ body{overflow:visible}
     <label>Almacén<select id="eppStockHistAlmacen"><option value="">Todos</option></select></label>
     <label>Artículo<select id="eppStockHistArticulo"><option value="">Todos</option></select></label>
     <label>Talla<input id="eppStockHistTalla" maxlength="32" placeholder="Ej. 42, M, L"></label>
-    <label>Tipo<select id="eppStockHistTipo"><option value="">Todos</option><option value="APERTURA">Apertura inicial</option><option value="COMPRA">Entrada por compra</option><option value="ENTREGA">Salida por entrega</option><option value="AJUSTE_ENTRADA">Ajuste de entrada</option><option value="AJUSTE_SALIDA">Ajuste de salida</option><option value="OTROS">Otros</option></select></label>
+    <label>Tipo<select id="eppStockHistTipo"><option value="">Todos</option><option value="APERTURA">Apertura inicial</option><option value="COMPRA">Entrada por compra</option><option value="ENTREGA">Salida por entrega</option><option value="AJUSTE_ENTRADA">Ajuste de entrada</option><option value="AJUSTE_SALIDA">Ajuste de salida</option><option value="VALORACION">Regularización de valor</option><option value="OTROS">Otros</option></select></label>
     <label>Desde<input type="date" id="eppStockHistDesde"></label><label>Hasta<input type="date" id="eppStockHistHasta"></label>
    </div><label>Buscar referencia, operación o descripción<input id="eppStockHistBuscar" type="search" maxlength="150"></label><button type="submit">Consultar movimientos</button></form>
    <div id="eppStockHistLista" class="epp-stock-grid"></div><button type="button" id="eppStockHistMas" hidden>Ver más movimientos</button><button type="button" id="eppStockHistCerrar">Cerrar historial</button>
@@ -1185,7 +1185,7 @@ body{overflow:visible}
   <button type="button" id="eppStockMas" hidden>Mostrar más artículos</button>
 </section>
 <style>
-#eppStock[hidden],#eppStockFiltros[hidden],#eppStockMas[hidden],#eppStockRecPanel[hidden],#eppStockRecSelector[hidden],#eppStockRecGuardar[hidden],#eppStockAjPanel[hidden],#eppStockAjForm[hidden],#eppStockAjCostoLabel[hidden],#eppStockAjResultado[hidden],#eppStockAjGuardar[hidden],#eppStockAjHistorial[hidden]{display:none!important}
+#eppStock[hidden],#eppStockFiltros[hidden],#eppStockMas[hidden],#eppStockRecPanel[hidden],#eppStockRecSelector[hidden],#eppStockRecGuardar[hidden],#eppStockAjPanel[hidden],#eppStockAjForm[hidden],#eppStockAjCostoLabel[hidden],#eppStockAjCantidadLabel[hidden],#eppStockAjResultado[hidden],#eppStockAjGuardar[hidden],#eppStockAjHistorial[hidden]{display:none!important}
 #eppStock .epp-stock-grid{display:grid;gap:10px;margin:12px 0}
 #eppStock .epp-stock-card{padding:14px;background:#fff;border:1px solid #e4deec;border-radius:14px;overflow-wrap:anywhere}
 #eppStock .epp-stock-card strong{color:#5b2c83;font-size:17px;display:block}
@@ -1698,7 +1698,7 @@ body{overflow:visible}
 
   const st=id=>buscar('eppStock'+id),stock=buscar('eppStock');
   let stockDatos=null,stockTurno=0,stockOcupado=false,stockLimite=100,recTurno=0,recCompra=null,recOcupado=false,ajTurno=0,ajOcupado=false,ajPendiente=null,ajId=null;
-  const stockMoneda=v=>Number(v).toLocaleString('es-PA',{style:'currency',currency:'USD'});
+  const stockMoneda=v=>v===null||v===undefined||v===''?'Pendiente de valoración':Number(v).toLocaleString('es-PA',{style:'currency',currency:'USD'});
   function stockCarta(contenedor,titulo,textos){
     const c=document.createElement('div');c.className='epp-stock-card';
     const t=document.createElement('strong');t.textContent=titulo;c.appendChild(t);
@@ -1730,7 +1730,7 @@ body{overflow:visible}
 
 
   let mhTurno=0,mhCursor=null,mhBusy=false,mhFiltro=null,mhCantidad=0;
-  const mhTipos={APERTURA:'Apertura inicial',COMPRA:'Entrada por compra',ENTREGA:'Salida por entrega',AJUSTE_ENTRADA:'Ajuste de entrada',AJUSTE_SALIDA:'Ajuste de salida'};
+  const mhTipos={APERTURA:'Apertura inicial',COMPRA:'Entrada por compra',ENTREGA:'Salida por entrega',AJUSTE_ENTRADA:'Ajuste de entrada',AJUSTE_SALIDA:'Ajuste de salida',VALORACION:'Regularización de valor'};
   function mhBloquear(b){mhBusy=b;for(const x of st('HistForm').querySelectorAll('input,select,button'))x.disabled=b;st('HistMas').disabled=b;}
   function mhCerrar(){mhTurno++;mhCursor=null;mhFiltro=null;mhCantidad=0;mhBloquear(false);st('HistPanel').hidden=true;st('HistForm').reset();st('HistAlmacen').replaceChildren(new Option('Todos',''));st('HistArticulo').replaceChildren(new Option('Todos',''));st('HistLista').replaceChildren();st('HistEstado').textContent='';st('HistMas').hidden=true;}
   function mhConsulta(mas){
@@ -1774,7 +1774,7 @@ body{overflow:visible}
       stockDatos=r;
       st('Estado').textContent=r.operativo?'Inventario oficial activo.':r.hayDatos?'Consulta de registros oficiales existentes. Movimientos automáticos aún no activados.':'Inventario oficial pendiente de apertura. Las existencias todavía no han sido cargadas; no interpreta este estado como stock cero.';
       stockCarta(st('Resumen'),'Movimientos registrados',[String(r.totalMovimientos),'Entradas de compra: '+r.clases.COMPRA,'Entregas: '+r.clases.ENTREGA,'Ajustes manuales: '+((r.clases.AJUSTE_ENTRADA||0)+(r.clases.AJUSTE_SALIDA||0))]);
-      stockCarta(st('Resumen'),'Valor de existencias',[r.hayDatos?stockMoneda(r.valor):'Pendiente de apertura']);
+      stockCarta(st('Resumen'),'Valor de existencias',[r.hayDatos?stockMoneda(r.valor):'Pendiente de apertura',r.costosPendientes?r.costosPendientes+' líneas sin valoración · subtotal conocido: '+stockMoneda(r.valorConocido):'']);
       for(const a of r.almacenes)stockCarta(st('Resumen'),a.nombre,[r.hayDatos?a.referencias+' referencias con saldo':'Pendiente de apertura',r.hayDatos?stockMoneda(a.valor):'']);
       invOpciones(st('Almacen'),r.almacenes,'Todos los almacenes');st('Filtros').hidden=!r.registros.length;
       if(r.registros.length)stockDibujar();ajHistorial();
@@ -1821,11 +1821,11 @@ body{overflow:visible}
     rows.forEach(r=>stockCarta(h,(nombres.get(r.articulo)||r.articulo)+' · '+r.talla,[r.fecha+' · '+(alm.get(r.almacen)||r.almacen),(r.cantidad>0?'+':'')+r.cantidad+' · '+r.observaciones,'Registrado por: '+r.actor,'Referencia: '+r.id]));
   }
   function ajResultadoBorrar(){ajPendiente=null;st('AjResultado').replaceChildren();st('AjResultado').hidden=true;st('AjGuardar').hidden=true;}
-  function ajBloquear(b){ajOcupado=b;for(const x of st('AjForm').querySelectorAll('button,input,select,textarea'))x.disabled=b;st('AjCerrar').disabled=b;st('Ajuste').disabled=b;st('Recepcion').disabled=b;st('Actualizar').disabled=b;st('Volver').disabled=b;}
+  function ajBloquear(b){ajOcupado=b;for(const x of st('AjForm').querySelectorAll('button,input,select,textarea'))x.disabled=b||x===st('AjCantidad')&&st('AjTipo').value==='VALORACION';st('AjCerrar').disabled=b;st('Ajuste').disabled=b;st('Recepcion').disabled=b;st('Actualizar').disabled=b;st('Volver').disabled=b;}
   function ajCerrar(){ajTurno++;ajResultadoBorrar();ajBloquear(false);ajId=null;st('AjForm').reset();st('AjPanel').hidden=true;st('AjForm').hidden=true;st('AjEstado').textContent='';}
   function ajArticulo(){const p=stockDatos&&stockDatos.catalogo.find(x=>x.id===st('AjArticulo').value),sin=p&&String(p.talla).trim().toUpperCase()==='NO';st('AjTalla').readOnly=Boolean(sin);if(sin)st('AjTalla').value='NO APLICA';else if(st('AjTalla').value==='NO APLICA')st('AjTalla').value='';}
-  const ajMotivos={ENTRADA:[['DIFERENCIA DE CONTEO','Sobrante en conteo físico'],['DONACIÓN','Donación'],['DEVOLUCIÓN','Devolución'],['OTRA ENTRADA','Otra entrada sin factura']],SALIDA:[['DIFERENCIA DE CONTEO','Faltante en conteo físico'],['DAÑO O PÉRDIDA','Daño o pérdida'],['BAJA','Baja de inventario'],['OTRA SALIDA','Otra salida']]};
-  function ajTipo(){const entrada=st('AjTipo').value==='ENTRADA';st('AjCostoLabel').hidden=!entrada;st('AjCosto').required=entrada;if(!entrada)st('AjCosto').value='';st('AjMotivo').replaceChildren(new Option('Seleccione motivo',''),...ajMotivos[st('AjTipo').value].map(m=>new Option(m[1],m[0])));}
+  const ajMotivos={VALORACION:[['COSTO DOCUMENTADO','Costo promedio documentado del saldo actual']],ENTRADA:[['DIFERENCIA DE CONTEO','Sobrante en conteo físico'],['DONACIÓN','Donación'],['DEVOLUCIÓN','Devolución'],['OTRA ENTRADA','Otra entrada sin factura']],SALIDA:[['DIFERENCIA DE CONTEO','Faltante en conteo físico'],['DAÑO O PÉRDIDA','Daño o pérdida'],['BAJA','Baja de inventario'],['OTRA SALIDA','Otra salida']]};
+  function ajTipo(){const tipo=st('AjTipo').value,valor=tipo==='VALORACION',entrada=tipo!=='SALIDA';st('AjCantidadLabel').hidden=valor;st('AjCantidad').required=!valor;st('AjCantidad').disabled=valor;st('AjCostoLabel').hidden=!entrada;st('AjCosto').required=entrada;if(!entrada)st('AjCosto').value='';st('AjMotivo').replaceChildren(new Option('Seleccione motivo',''),...ajMotivos[st('AjTipo').value].map(m=>new Option(m[1],m[0])));}
   st('Ajuste').addEventListener('click',()=>{
     if(ajOcupado||recOcupado||stockOcupado||!invPermitido()||stock.hidden)return;
     if(!st('AjPanel').hidden){ajCerrar();return;}mhCerrar();minCerrar();recCerrar();ajCerrar();st('AjPanel').hidden=false;
@@ -1841,20 +1841,20 @@ body{overflow:visible}
     e.preventDefault();if(ajOcupado||!invPermitido()||!stockDatos||!stockDatos.operativo||!st('AjForm').reportValidity())return;
     ajResultadoBorrar();const token=sesion.token,t=++ajTurno;
     if(!ajId)ajId=crypto.randomUUID();
-    const d={idSolicitud:ajId,tipo:st('AjTipo').value,almacen:st('AjAlmacen').value,id:st('AjArticulo').value,talla:st('AjTalla').value,cantidad:Number(st('AjCantidad').value),costo:st('AjTipo').value==='ENTRADA'?Number(st('AjCosto').value):null,motivo:st('AjMotivo').value,observaciones:st('AjObs').value.trim()};
+    const d={idSolicitud:ajId,tipo:st('AjTipo').value,almacen:st('AjAlmacen').value,id:st('AjArticulo').value,talla:st('AjTalla').value,cantidad:st('AjTipo').value==='VALORACION'?0:Number(st('AjCantidad').value),costo:st('AjTipo').value!=='SALIDA'?Number(st('AjCosto').value):null,motivo:st('AjMotivo').value,observaciones:st('AjObs').value.trim()};
     if(!d.observaciones){st('AjEstado').textContent='Indique una justificación.';return;}
     ajBloquear(true);st('AjEstado').textContent='Verificando saldo y ajuste…';
     google.script.run.withSuccessHandler(r=>{
       if(t!==ajTurno||!invPermitido()||sesion.token!==token||stock.hidden)return;ajBloquear(false);
       if(!r||!r.ok||!r.vista||!r.huella){st('AjEstado').textContent=r&&r.mensaje||'No se pudo preparar el ajuste.';return;}
       const v=r.vista;ajPendiente={...d,huella:r.huella,confirmado:true};st('AjEstado').textContent='Revisa los datos antes de guardar.';st('AjResultado').hidden=false;
-      stockCarta(st('AjResultado'),v.articulo+' · '+v.talla,[v.almacen+' · '+v.fecha,'Existencia anterior: '+v.anterior+' '+v.unidad,'Movimiento: '+(v.cantidad>0?'+':'')+v.cantidad,'Existencia resultante: '+v.posterior+' '+v.unidad,'Costo del movimiento: '+stockMoneda(v.valorMovimiento),'Costo promedio resultante: USD '+Number(v.costoPosterior).toFixed(4),v.motivo+' · '+v.observaciones]);
+      stockCarta(st('AjResultado'),v.articulo+' · '+v.talla,[v.almacen+' · '+v.fecha,'Existencia anterior: '+v.anterior+' '+v.unidad,'Movimiento: '+(v.cantidad>0?'+':'')+v.cantidad,'Existencia resultante: '+v.posterior+' '+v.unidad,(d.tipo==='VALORACION'?'Valor del saldo regularizado: ':'Valor del movimiento: ')+stockMoneda(v.valorMovimiento),'Costo promedio resultante: '+(v.costoPosterior===null?'Pendiente de valoración':'USD '+Number(v.costoPosterior).toFixed(4)),v.motivo+' · '+v.observaciones]);
       st('AjGuardar').hidden=false;
     }).withFailureHandler(err=>{if(t!==ajTurno||!invPermitido()||sesion.token!==token||stock.hidden)return;ajBloquear(false);st('AjEstado').textContent=mensajeError(err);}).EPP_ajusteVista(token,d);
   });
   st('AjGuardar').addEventListener('click',()=>{
     if(ajOcupado||!ajPendiente||!invPermitido()||stock.hidden)return;
-    if(!confirm('¿Confirmas el ajuste real del inventario? Se registrará con tu usuario, motivo y saldo resultante.'))return;
+    if(!confirm(ajPendiente.tipo==='VALORACION'?'¿Confirmas que el costo promedio documentado corresponde al saldo actual? No se modificarán cantidades ni valorizarán retroactivamente movimientos previos.':'¿Confirmas el ajuste real del inventario? Se registrará con tu usuario, motivo y saldo resultante.'))return;
     const token=sesion.token,t=++ajTurno,d=ajPendiente;ajBloquear(true);st('AjEstado').textContent='Registrando ajuste…';
     google.script.run.withSuccessHandler(r=>{
       if(t!==ajTurno||!invPermitido()||sesion.token!==token||stock.hidden)return;ajBloquear(false);ajResultadoBorrar();
@@ -1964,7 +1964,7 @@ body{overflow:visible}
       linea('Cobertura: '+r.contados+' / '+r.esperados+' artículos por almacén · Pendientes: '+r.pendientes);
       linea('Fecha de corte común: '+(r.fecha||'No definida'));
       linea('Líneas con existencia: '+r.positivos+' · Costos pendientes: '+r.costosPendientes);
-      linea('Valor del conteo: '+Number(r.valor).toLocaleString('es-PA',{style:'currency',currency:'USD'}));
+      linea('Valor del conteo: '+(r.valor===null||r.costosPendientes?'Pendiente de valoración':Number(r.valor).toLocaleString('es-PA',{style:'currency',currency:'USD'})));if(r.costosPendientes)linea('La apertura física no exige precios completos. Los costos pendientes se regularizan después sin modificar cantidades.');
       if(r.listo){linea('Registros de stock: '+r.filasStock+' · Movimientos de apertura: '+r.movimientosApertura);if(r.entregasPosteriores!==undefined)linea('Entregas posteriores: '+r.entregasPosteriores+' · Pendientes: '+r.entregasPendientes+' · Sin fecha: '+r.entregasSinFecha);}
       for(const a of (r.almacenes||[]))linea(a.nombre+': '+a.contados+' / '+a.esperados+' artículos; '+a.positivos+' líneas con existencia.');
       for(const error of (r.errores||[]))linea(error);
