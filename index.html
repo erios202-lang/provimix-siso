@@ -222,10 +222,10 @@ input,select,textarea{border-color:#dcd6e3;border-radius:10px;color:var(--ink)}i
     ["EPP_iniciarSesion",2], ["EPP_cerrarSesion",1], ["EPP_obtenerSesion",1],
     ["EPP_datosFormulario",1], ["EPP_historialPersonas",1],
     ["EPP_consultarHistorial",2], ["EPP_verFirma",2], ["EPP_pdfHistorial",2],
-    ["EPP_catalogoConsultar",1], ["EPP_inventarioInicialDatos",1], ["EPP_inventarioAperturaVista",1], ["EPP_inventarioOficialEstado",1], ["EPP_recepcionCompras",2], ["CEPP_datosIniciales",1], ["CEPP_consultarProveedor",2]
+    ["EPP_catalogoConsultar",1], ["EPP_inventarioInicialDatos",1], ["EPP_inventarioAperturaVista",1], ["EPP_inventarioOficialEstado",1], ["EPP_recepcionCompras",2], ["EPP_ajusteVista",2], ["CEPP_datosIniciales",1], ["CEPP_consultarProveedor",2]
   ]);
   const operacionesEPP = new Map([
-    ["EPP_guardarEntrega",2],["EPP_catalogoGuardar",2],["EPP_inventarioInicialGuardar",2], ["EPP_recibirCompra",2],
+    ["EPP_guardarEntrega",2],["EPP_catalogoGuardar",2],["EPP_inventarioInicialGuardar",2], ["EPP_recibirCompra",2],["EPP_ajusteGuardar",2],
     ["CEPP_procesarFactura",2],["CEPP_prevalidarConfirmacion",3],
     ["CEPP_confirmarCompraHistorica",3]
   ]);
@@ -1120,6 +1120,28 @@ body{overflow:visible}
     <div id="eppStockRecLineas"></div>
     <button type="button" id="eppStockRecGuardar" hidden>Confirmar recepción e ingresar al stock</button>
   </div>
+  <button type="button" id="eppStockAjuste">Ajuste manual de inventario</button>
+  <div id="eppStockAjPanel" class="epp-stock-card" hidden>
+    <h3>Ajuste manual de inventario</h3>
+    <p id="eppStockAjEstado" role="status"></p>
+    <form id="eppStockAjForm" hidden>
+      <div class="epp-reg-grid">
+        <label>Tipo de ajuste<select id="eppStockAjTipo" required><option value="ENTRADA">Entrada manual</option><option value="SALIDA">Salida manual</option></select></label>
+        <label>Almacén<select id="eppStockAjAlmacen" required></select></label>
+        <label>Artículo<select id="eppStockAjArticulo" required></select></label>
+        <label>Talla<input id="eppStockAjTalla" maxlength="32" required placeholder="Talla física"></label>
+        <label>Cantidad<input id="eppStockAjCantidad" type="number" inputmode="numeric" min="1" max="1000000" step="1" required></label>
+        <label id="eppStockAjCostoLabel">Costo unitario (USD)<input id="eppStockAjCosto" type="number" inputmode="decimal" min="0" max="1000000" step="0.0001" required></label>
+        <label>Motivo<select id="eppStockAjMotivo" required></select></label>
+      </div>
+      <label>Justificación del movimiento<textarea id="eppStockAjObs" maxlength="300" required placeholder="Explica por qué se ajusta el inventario"></textarea></label>
+      <button type="submit" id="eppStockAjVista">Revisar ajuste</button>
+      <div id="eppStockAjResultado" class="epp-stock-card" hidden></div>
+      <button type="button" id="eppStockAjGuardar" hidden>Confirmar y registrar ajuste</button>
+    </form>
+    <button type="button" id="eppStockAjCerrar">Cerrar ajuste</button>
+  </div>
+  <div id="eppStockAjHistorial" class="epp-stock-grid" hidden></div>
   <div id="eppStockFiltros" hidden>
     <label>Almacén<select id="eppStockAlmacen"></select></label>
     <label>Artículo o talla<input id="eppStockBuscar" type="search" placeholder="Buscar equipo, código o talla"></label>
@@ -1130,7 +1152,7 @@ body{overflow:visible}
   <button type="button" id="eppStockMas" hidden>Mostrar más artículos</button>
 </section>
 <style>
-#eppStock[hidden],#eppStockFiltros[hidden],#eppStockMas[hidden],#eppStockRecPanel[hidden],#eppStockRecSelector[hidden],#eppStockRecGuardar[hidden]{display:none!important}
+#eppStock[hidden],#eppStockFiltros[hidden],#eppStockMas[hidden],#eppStockRecPanel[hidden],#eppStockRecSelector[hidden],#eppStockRecGuardar[hidden],#eppStockAjPanel[hidden],#eppStockAjForm[hidden],#eppStockAjCostoLabel[hidden],#eppStockAjResultado[hidden],#eppStockAjGuardar[hidden],#eppStockAjHistorial[hidden]{display:none!important}
 #eppStock .epp-stock-grid{display:grid;gap:10px;margin:12px 0}
 #eppStock .epp-stock-card{padding:14px;background:#fff;border:1px solid #e4deec;border-radius:14px;overflow-wrap:anywhere}
 #eppStock .epp-stock-card strong{color:#5b2c83;font-size:17px;display:block}
@@ -1638,7 +1660,7 @@ body{overflow:visible}
   cf.onsubmit=e=>{e.preventDefault();if(!catPermiso()||catOcupado||!cf.reportValidity())return;const p=catEdit,d={id:p?p.id:'',version:p?p.version:'',nombre:buscar('eppCatNombre').value,categoria:buscar('eppCatCategoria').value,unidad:p?p.unidad:buscar('eppCatUnidad').value,talla:p?(p.talla.toUpperCase()==='SI'?'Sí':p.talla):buscar('eppCatTalla').value,activo:buscar('eppCatActivo').value==='si'};if(p&&p.activo&&!d.activo&&!confirm('¿Desactivar este EPP? No estará disponible para nuevas entregas.'))return;const t=++catTurno,token=sesion.token;catBloquear(true);cs.textContent='Guardando...';google.script.run.withSuccessHandler(r=>{if(t!==catTurno||!catPermiso()||sesion.token!==token)return;cargarCatalogo('Equipo guardado: '+r.id);}).withFailureHandler(e=>{if(t!==catTurno)return;catBloquear(false);cs.textContent=mensajeError(e);}).EPP_catalogoGuardar(token,d);};
 
   const st=id=>buscar('eppStock'+id),stock=buscar('eppStock');
-  let stockDatos=null,stockTurno=0,stockOcupado=false,stockLimite=100,recTurno=0,recCompra=null,recOcupado=false;
+  let stockDatos=null,stockTurno=0,stockOcupado=false,stockLimite=100,recTurno=0,recCompra=null,recOcupado=false,ajTurno=0,ajOcupado=false,ajPendiente=null,ajId=null;
   const stockMoneda=v=>Number(v).toLocaleString('es-PA',{style:'currency',currency:'USD'});
   function stockCarta(contenedor,titulo,textos){
     const c=document.createElement('div');c.className='epp-stock-card';
@@ -1646,7 +1668,7 @@ body{overflow:visible}
     for(const txt of textos){const p=document.createElement('p');p.textContent=txt;c.appendChild(p);}contenedor.appendChild(c);
   }
   function recCerrar(){recTurno++;recCompra=null;recOcupado=false;st('RecPanel').hidden=true;st('RecEstado').textContent='';st('RecSelector').hidden=true;st('RecFactura').replaceChildren();st('RecLineas').replaceChildren();st('RecGuardar').hidden=true;st('RecGuardar').disabled=false;st('Recepcion').disabled=false;st('Volver').disabled=false;st('Actualizar').disabled=false;}
-  function cerrarStock(){recCerrar();stockTurno++;stockDatos=null;stockOcupado=false;stockLimite=100;stock.hidden=true;st('Estado').textContent='';st('Resumen').replaceChildren();st('Lista').replaceChildren();st('Total').textContent='';st('Almacen').replaceChildren();st('Buscar').value='';st('Cero').checked=false;st('Filtros').hidden=true;st('Mas').hidden=true;st('Actualizar').disabled=false;}
+  function cerrarStock(){recCerrar();ajCerrar();st('AjHistorial').replaceChildren();st('AjHistorial').hidden=true;stockTurno++;stockDatos=null;stockOcupado=false;stockLimite=100;stock.hidden=true;st('Estado').textContent='';st('Resumen').replaceChildren();st('Lista').replaceChildren();st('Total').textContent='';st('Almacen').replaceChildren();st('Buscar').value='';st('Cero').checked=false;st('Filtros').hidden=true;st('Mas').hidden=true;st('Actualizar').disabled=false;}
   function stockDibujar(){
     st('Lista').replaceChildren();st('Mas').hidden=true;if(!stockDatos||!invPermitido())return;
     const q=st('Buscar').value.trim().toLowerCase(),a=st('Almacen').value,c=st('Cero').checked;
@@ -1657,7 +1679,7 @@ body{overflow:visible}
     st('Mas').hidden=filas.length<=stockLimite;
   }
   function stockCargar(){
-    if(stockOcupado||recOcupado||!invPermitido()||stock.hidden)return;recCerrar();
+    if(stockOcupado||recOcupado||ajOcupado||!invPermitido()||stock.hidden)return;recCerrar();ajCerrar();st('AjHistorial').replaceChildren();st('AjHistorial').hidden=true;
     const t=++stockTurno,token=sesion.token;stockOcupado=true;stockDatos=null;stockLimite=100;st('Actualizar').disabled=true;st('Estado').textContent='Consultando inventario oficial…';st('Resumen').replaceChildren();st('Lista').replaceChildren();st('Total').textContent='';st('Filtros').hidden=true;st('Mas').hidden=true;
     const finaliza=()=>{stockOcupado=false;st('Actualizar').disabled=false;};
     google.script.run.withSuccessHandler(r=>{
@@ -1665,19 +1687,19 @@ body{overflow:visible}
       if(!r||r.ok!==true||!Array.isArray(r.registros)||!Array.isArray(r.catalogo)||!Array.isArray(r.almacenes)){st('Estado').textContent=(r&&r.mensaje)||'No se pudo consultar inventario.';return;}
       stockDatos=r;
       st('Estado').textContent=r.operativo?'Inventario oficial activo.':r.hayDatos?'Consulta de registros oficiales existentes. Movimientos automáticos aún no activados.':'Inventario oficial pendiente de apertura. Las existencias todavía no han sido cargadas; no interpreta este estado como stock cero.';
-      stockCarta(st('Resumen'),'Movimientos registrados',[String(r.totalMovimientos),'Entradas de compra: '+r.clases.COMPRA,'Entregas: '+r.clases.ENTREGA]);
+      stockCarta(st('Resumen'),'Movimientos registrados',[String(r.totalMovimientos),'Entradas de compra: '+r.clases.COMPRA,'Entregas: '+r.clases.ENTREGA,'Ajustes manuales: '+((r.clases.AJUSTE_ENTRADA||0)+(r.clases.AJUSTE_SALIDA||0))]);
       stockCarta(st('Resumen'),'Valor de existencias',[r.hayDatos?stockMoneda(r.valor):'Pendiente de apertura']);
       for(const a of r.almacenes)stockCarta(st('Resumen'),a.nombre,[r.hayDatos?a.referencias+' referencias con saldo':'Pendiente de apertura',r.hayDatos?stockMoneda(a.valor):'']);
       invOpciones(st('Almacen'),r.almacenes,'Todos los almacenes');st('Filtros').hidden=!r.registros.length;
-      if(r.registros.length)stockDibujar();
+      if(r.registros.length)stockDibujar();ajHistorial();
     }).withFailureHandler(e=>{if(t!==stockTurno||!invPermitido()||sesion.token!==token||stock.hidden)return;finaliza();st('Estado').textContent=mensajeError(e);}).EPP_inventarioOficialEstado(token);
   }
   function abrirStock(){if(!invPermitido())return;cerrarStock();raiz.querySelector('.epp-menu').hidden=true;stock.hidden=false;ocultarMensaje('eppMensajePanel');stockCargar();}
-  st('Volver').addEventListener('click',()=>{if(recOcupado)return;cerrarStock();raiz.querySelector('.epp-menu').hidden=false;});
+  st('Volver').addEventListener('click',()=>{if(recOcupado||ajOcupado)return;cerrarStock();raiz.querySelector('.epp-menu').hidden=false;});
   st('Actualizar').addEventListener('click',stockCargar);
   function recBloquear(b){recOcupado=b;st('Recepcion').disabled=b;st('RecFactura').disabled=b;st('RecGuardar').disabled=b;st('Actualizar').disabled=b;st('Volver').disabled=b;for(const el of st('RecLineas').querySelectorAll('input,button'))el.disabled=b;}
   function recLeer(id){
-    if(recOcupado||stockOcupado||!invPermitido()||stock.hidden)return;
+    if(recOcupado||stockOcupado||ajOcupado||!invPermitido()||stock.hidden)return;ajCerrar();
     const t=++recTurno,token=sesion.token;recCompra=null;st('RecPanel').hidden=false;st('RecLineas').replaceChildren();st('RecGuardar').hidden=true;st('RecEstado').textContent=id?'Cargando artículos de la factura…':'Consultando facturas pendientes…';
     if(!id){st('RecSelector').hidden=true;st('RecFactura').replaceChildren();}
     recBloquear(true);
@@ -1697,7 +1719,7 @@ body{overflow:visible}
       st('RecGuardar').hidden=false;
     }).withFailureHandler(e=>{if(t!==recTurno||!invPermitido()||sesion.token!==token||stock.hidden)return;recBloquear(false);st('RecEstado').textContent=mensajeError(e);}).EPP_recepcionCompras(token,id||'');
   }
-  st('Recepcion').addEventListener('click',()=>{if(recOcupado||stockOcupado)return;if(!st('RecPanel').hidden){recCerrar();return;}recLeer('');st('RecPanel').scrollIntoView({block:'nearest',behavior:'smooth'});});
+  st('Recepcion').addEventListener('click',()=>{if(recOcupado||stockOcupado||ajOcupado)return;if(!st('RecPanel').hidden){recCerrar();return;}recLeer('');st('RecPanel').scrollIntoView({block:'nearest',behavior:'smooth'});});
   st('RecFactura').addEventListener('change',()=>{if(st('RecFactura').value)recLeer(st('RecFactura').value);else{recCompra=null;st('RecLineas').replaceChildren();st('RecGuardar').hidden=true;}});
   st('RecGuardar').addEventListener('click',()=>{
     if(recOcupado||!recCompra||!invPermitido()||stock.hidden)return;
@@ -1705,6 +1727,54 @@ body{overflow:visible}
     if(!confirm('¿Confirmas que recibiste físicamente todos estos artículos? Se crearán las entradas en el inventario oficial.'))return;
     const t=++recTurno,token=sesion.token,id=recCompra.id;recBloquear(true);st('RecEstado').textContent='Registrando recepción…';
     google.script.run.withSuccessHandler(r=>{if(t!==recTurno||!invPermitido()||sesion.token!==token||stock.hidden)return;recBloquear(false);if(!r||r.ok!==true){st('RecEstado').textContent=r&&r.mensaje||'Recepción no confirmada. Actualiza antes de repetir.';return;}stockCargar();st('Estado').textContent='Recepción registrada: '+r.id;}).withFailureHandler(e=>{if(t!==recTurno||!invPermitido()||sesion.token!==token||stock.hidden)return;recBloquear(false);st('RecEstado').textContent='No se confirmó la recepción. Actualiza inventario antes de repetir. '+mensajeError(e);}).EPP_recibirCompra(token,{id:id,lineas:lineas,confirmado:true});
+  });
+  function ajHistorial(){
+    const h=st('AjHistorial');h.replaceChildren();const rows=stockDatos&&stockDatos.ajustes||[];h.hidden=!rows.length;if(!rows.length)return;
+    const title=document.createElement('h3');title.textContent='Últimos ajustes manuales';h.appendChild(title);
+    const nombres=new Map(stockDatos.catalogo.map(p=>[p.id,p.nombre])),alm=new Map(stockDatos.almacenes.map(a=>[a.id,a.nombre]));
+    rows.forEach(r=>stockCarta(h,(nombres.get(r.articulo)||r.articulo)+' · '+r.talla,[r.fecha+' · '+(alm.get(r.almacen)||r.almacen),(r.cantidad>0?'+':'')+r.cantidad+' · '+r.observaciones,'Registrado por: '+r.actor,'Referencia: '+r.id]));
+  }
+  function ajResultadoBorrar(){ajPendiente=null;st('AjResultado').replaceChildren();st('AjResultado').hidden=true;st('AjGuardar').hidden=true;}
+  function ajBloquear(b){ajOcupado=b;for(const x of st('AjForm').querySelectorAll('button,input,select,textarea'))x.disabled=b;st('AjCerrar').disabled=b;st('Ajuste').disabled=b;st('Recepcion').disabled=b;st('Actualizar').disabled=b;st('Volver').disabled=b;}
+  function ajCerrar(){ajTurno++;ajResultadoBorrar();ajBloquear(false);ajId=null;st('AjForm').reset();st('AjPanel').hidden=true;st('AjForm').hidden=true;st('AjEstado').textContent='';}
+  function ajArticulo(){const p=stockDatos&&stockDatos.catalogo.find(x=>x.id===st('AjArticulo').value),sin=p&&String(p.talla).trim().toUpperCase()==='NO';st('AjTalla').readOnly=Boolean(sin);if(sin)st('AjTalla').value='NO APLICA';else if(st('AjTalla').value==='NO APLICA')st('AjTalla').value='';}
+  const ajMotivos={ENTRADA:[['DIFERENCIA DE CONTEO','Sobrante en conteo físico'],['DONACIÓN','Donación'],['DEVOLUCIÓN','Devolución'],['OTRA ENTRADA','Otra entrada sin factura']],SALIDA:[['DIFERENCIA DE CONTEO','Faltante en conteo físico'],['DAÑO O PÉRDIDA','Daño o pérdida'],['BAJA','Baja de inventario'],['OTRA SALIDA','Otra salida']]};
+  function ajTipo(){const entrada=st('AjTipo').value==='ENTRADA';st('AjCostoLabel').hidden=!entrada;st('AjCosto').required=entrada;if(!entrada)st('AjCosto').value='';st('AjMotivo').replaceChildren(new Option('Seleccione motivo',''),...ajMotivos[st('AjTipo').value].map(m=>new Option(m[1],m[0])));}
+  st('Ajuste').addEventListener('click',()=>{
+    if(ajOcupado||recOcupado||stockOcupado||!invPermitido()||stock.hidden)return;
+    if(!st('AjPanel').hidden){ajCerrar();return;}recCerrar();ajCerrar();st('AjPanel').hidden=false;
+    if(!stockDatos||!stockDatos.operativo){st('AjEstado').textContent='Los ajustes manuales se habilitarán cuando se abra el inventario oficial. Para registrar las existencias de inicio, utiliza Inventario inicial.';return;}
+    invOpciones(st('AjAlmacen'),stockDatos.almacenes,'Seleccione almacén');invOpciones(st('AjArticulo'),stockDatos.catalogo,'Seleccione artículo');
+    st('AjForm').hidden=false;st('AjEstado').textContent='Registra únicamente movimientos reales que no correspondan a una factura ni a una entrega normal.';ajTipo();ajArticulo();st('AjPanel').scrollIntoView({block:'nearest',behavior:'smooth'});
+  });
+  st('AjCerrar').addEventListener('click',()=>{if(!ajOcupado)ajCerrar();});
+  st('AjTipo').addEventListener('change',ajTipo);st('AjArticulo').addEventListener('change',ajArticulo);
+  st('AjForm').addEventListener('input',()=>{ajResultadoBorrar();});
+  st('AjForm').addEventListener('change',()=>{ajResultadoBorrar();});
+  st('AjForm').addEventListener('submit',e=>{
+    e.preventDefault();if(ajOcupado||!invPermitido()||!stockDatos||!stockDatos.operativo||!st('AjForm').reportValidity())return;
+    ajResultadoBorrar();const token=sesion.token,t=++ajTurno;
+    if(!ajId)ajId=crypto.randomUUID();
+    const d={idSolicitud:ajId,tipo:st('AjTipo').value,almacen:st('AjAlmacen').value,id:st('AjArticulo').value,talla:st('AjTalla').value,cantidad:Number(st('AjCantidad').value),costo:st('AjTipo').value==='ENTRADA'?Number(st('AjCosto').value):null,motivo:st('AjMotivo').value,observaciones:st('AjObs').value.trim()};
+    if(!d.observaciones){st('AjEstado').textContent='Indique una justificación.';return;}
+    ajBloquear(true);st('AjEstado').textContent='Verificando saldo y ajuste…';
+    google.script.run.withSuccessHandler(r=>{
+      if(t!==ajTurno||!invPermitido()||sesion.token!==token||stock.hidden)return;ajBloquear(false);
+      if(!r||!r.ok||!r.vista||!r.huella){st('AjEstado').textContent=r&&r.mensaje||'No se pudo preparar el ajuste.';return;}
+      const v=r.vista;ajPendiente={...d,huella:r.huella,confirmado:true};st('AjEstado').textContent='Revisa los datos antes de guardar.';st('AjResultado').hidden=false;
+      stockCarta(st('AjResultado'),v.articulo+' · '+v.talla,[v.almacen+' · '+v.fecha,'Existencia anterior: '+v.anterior+' '+v.unidad,'Movimiento: '+(v.cantidad>0?'+':'')+v.cantidad,'Existencia resultante: '+v.posterior+' '+v.unidad,'Costo del movimiento: '+stockMoneda(v.valorMovimiento),'Costo promedio resultante: USD '+Number(v.costoPosterior).toFixed(4),v.motivo+' · '+v.observaciones]);
+      st('AjGuardar').hidden=false;
+    }).withFailureHandler(err=>{if(t!==ajTurno||!invPermitido()||sesion.token!==token||stock.hidden)return;ajBloquear(false);st('AjEstado').textContent=mensajeError(err);}).EPP_ajusteVista(token,d);
+  });
+  st('AjGuardar').addEventListener('click',()=>{
+    if(ajOcupado||!ajPendiente||!invPermitido()||stock.hidden)return;
+    if(!confirm('¿Confirmas el ajuste real del inventario? Se registrará con tu usuario, motivo y saldo resultante.'))return;
+    const token=sesion.token,t=++ajTurno,d=ajPendiente;ajBloquear(true);st('AjEstado').textContent='Registrando ajuste…';
+    google.script.run.withSuccessHandler(r=>{
+      if(t!==ajTurno||!invPermitido()||sesion.token!==token||stock.hidden)return;ajBloquear(false);ajResultadoBorrar();
+      if(!r||!r.ok){st('AjEstado').textContent=r&&r.mensaje||'No se confirmó el ajuste. Actualiza antes de repetir.';return;}
+      const id=r.id;ajCerrar();stockCargar();st('Estado').textContent='Ajuste registrado: '+id;
+    }).withFailureHandler(err=>{if(t!==ajTurno||!invPermitido()||sesion.token!==token||stock.hidden)return;ajBloquear(false);ajResultadoBorrar();st('AjEstado').textContent='No se confirmó el ajuste. Actualiza y consulta los últimos movimientos antes de repetir. '+mensajeError(err);}).EPP_ajusteGuardar(token,d);
   });
   for(const id of ['Almacen','Cero'])st(id).addEventListener('change',()=>{stockLimite=100;stockDibujar();});
   st('Buscar').addEventListener('input',()=>{stockLimite=100;stockDibujar();});
@@ -1881,7 +1951,7 @@ body{overflow:visible}
 
         }
 
-        if(guardando||catOcupado||invOcupado)return; cerrarInventario(); cerrarHistorial(); cerrarCatalogo();
+        if(guardando||catOcupado||invOcupado||recOcupado||ajOcupado)return; cerrarInventario(); cerrarHistorial(); cerrarCatalogo();
         if(opcion.dataset.eppModulo==="inventarioOficial"){cerrarCompras();cerrarRegistro();abrirStock();return;}
         if(opcion.dataset.eppModulo==="inventarioInicial"){cerrarCompras();cerrarRegistro();abrirInventario();return;}
         if(opcion.dataset.eppModulo==='compras'){cerrarRegistro();abrirCompras();return;}
