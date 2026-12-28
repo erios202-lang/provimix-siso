@@ -5760,6 +5760,49 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&
 #capNative .cap-charla-editor{margin-top:16px;padding-top:15px;border-top:1px solid #e8dfef}
 #capNative .cap-charla-editor textarea{line-height:1.5;min-height:230px;font-size:16px}
 #capNative .cap-charla-editor label{display:block;font-weight:700;color:#54258a;margin:4px 0 9px}
+
+/* Charlas de Seguridad: agenda y lectura; estilos aislados del resto de Prevención. */
+#capNative .cap-charlas-public{display:grid;gap:18px;margin:16px 0}
+#capNative .cap-charlas-public h2,#capNative .cap-charlas-public h3{overflow-wrap:anywhere}
+#capNative .cap-charla-hero{position:relative;overflow:hidden;background:#fff;border:1px solid #ded4e9;border-radius:21px;box-shadow:0 9px 28px #30204413}
+#capNative .cap-charla-hero-top{padding:13px 20px;background:#45236f;color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#capNative .cap-charla-hero-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.76fr);gap:22px;padding:22px;align-items:start}
+#capNative .cap-charla-hero-body.cap-charla-no-preview{grid-template-columns:minmax(0,1fr)}
+#capNative .cap-charla-hero-copy{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+#capNative .cap-charla-hero-copy h2{font-size:clamp(25px,3.5vw,38px);line-height:1.12;letter-spacing:-.035em;color:#2e1a44;margin:0;font-weight:750}
+#capNative .cap-charla-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:#5e5467;font-size:14px}
+#capNative .cap-charla-time{font-size:13px;color:#695381;background:#f4eff8;border-radius:7px;padding:5px 9px;font-weight:600}
+#capNative .cap-charla-hero-copy .cap-charla-actions{width:100%;margin:3px 0;display:grid;grid-template-columns:1fr;gap:8px}
+#capNative .cap-charlas-public .cap-charla-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 3px}
+#capNative .cap-charlas-public .cap-charla-actions>*{width:auto;flex:1 1 130px;font-size:14px;min-height:44px}
+#capNative .cap-charlas-public .cap-charla-hero-copy .cap-charla-actions>*{width:100%;flex:auto}
+#capNative .cap-charlas-public .cap-charla-actions .cap-charla-teach{background:#54258a;color:#fff;border-color:#54258a}
+#capNative .cap-charlas-public .cap-charla-actions .cap-charla-open{background:#fff;color:#54258a;border-color:#cbbadd}
+#capNative .cap-charla-hero-copy .cap-rule-example{width:100%;margin:2px 0 0}
+#capNative .cap-charla-hero-copy .cap-muted{margin:0}
+#capNative .cap-charla-preview{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:0;background:#f6f3f8;border:1px solid #e8e1ed;border-radius:14px;padding:10px;text-decoration:none;color:#54258a;min-height:100px}
+#capNative .cap-charla-preview img{width:100%;height:auto;max-height:448px;object-fit:contain;display:block;border-radius:6px;background:#fff}
+#capNative .cap-charla-preview img[hidden]{display:none}
+#capNative .cap-charla-preview-caption{font-size:13px;font-weight:600;text-align:center;color:#633a8c}
+#capNative .cap-charla-agenda{background:#fff;border:1px solid #e4dceb;border-radius:18px;padding:18px}
+#capNative .cap-charla-agenda>h2{font-size:19px;margin:0 0 7px;color:#482570}
+#capNative .cap-charla-agenda .cap-charla-list-item{display:grid;grid-template-columns:58px minmax(0,1fr);gap:13px;padding:16px 0;border-top:1px solid #ece7f0}
+#capNative .cap-charla-agenda .cap-charla-list-item:first-of-type{border-top:none}
+#capNative .cap-charla-agenda .cap-charla-list-item:last-child{padding-bottom:3px}
+#capNative .cap-charla-calendar{background:#f3eef9;color:#54258a;border-radius:12px;display:flex;flex-direction:column;align-items:center;align-self:start;justify-content:center;min-height:65px;padding:6px 3px}
+#capNative .cap-charla-calendar strong{font-size:24px;line-height:1.2}
+#capNative .cap-charla-calendar small{font-weight:700;letter-spacing:.03em;font-size:11px;text-transform:uppercase}
+#capNative .cap-charla-list-main{min-width:0}
+#capNative .cap-charla-list-main h3{font-size:18px;line-height:1.25;margin:0 0 7px}
+#capNative .cap-charla-list-main .cap-muted{margin:5px 0}
+#capNative .cap-charla-list-main .cap-rule-example{margin:5px 0 0}
+#capNative .cap-charla-reader{border-top:5px solid #54258a;border-radius:18px;padding:clamp(16px,4vw,32px)}
+#capNative .cap-charla-reader h2{font-size:clamp(25px,3.5vw,35px);line-height:1.15;margin:12px 0 19px;color:#2e1a44;letter-spacing:-.025em}
+#capNative .cap-charla-reader h3{font-size:19px;line-height:1.3;margin:24px 0 11px;color:#54258a}
+#capNative .cap-charla-reader p,#capNative .cap-charla-reader li{font-size:16px;line-height:1.65}
+#capNative .cap-charla-reader .cap-charla-meta{margin-bottom:2px}
+#capNative .cap-charla-reader .cap-charla-reader-material{margin-top:22px}
+@media(max-width:640px){#capNative .cap-charla-hero-body{grid-template-columns:1fr;gap:17px;padding:17px}#capNative .cap-charla-hero-top{padding:12px 16px}#capNative .cap-charla-hero-copy h2{font-size:29px}#capNative .cap-charla-preview img{max-height:455px}#capNative .cap-charla-agenda{padding:15px}#capNative .cap-charla-agenda .cap-charla-list-item{grid-template-columns:50px minmax(0,1fr);gap:10px}#capNative .cap-charlas-public .cap-charla-actions>*{flex:1 1 100%}}
 @media(max-width:380px){#capNative .cap-choice{padding:12px 10px}#capNative .cap-choice strong{font-size:15px}#capNative .cap-detail{grid-template-columns:1fr}}
 </style>
 <script>
@@ -5875,30 +5918,111 @@ function capCharlaTexto(contenedor,texto){
     }else{const p=el('p');inline(p,l);contenedor.append(p);}
   }
 }
-function capVerDesarrollo(r,back=charlas){
-  header('Desarrollo de la capacitación',back,'← Volver a charlas');
-  const c=card('');c.classList.add('cap-charla-reader');
-  c.append(el('p','cap-muted',date(r.fecha)+(r.hora?' · '+r.hora:'')),el('h2','',r.tema||'Charla de seguridad'));
-  if(capCharlaTieneDesarrollo(r))capCharlaTexto(c,r.desarrollo);else c.append(el('p','cap-muted','El desarrollo aún no está disponible.'));
-  const a=secureLink(r.guia,'Ver flyer / material');if(a)c.append(a);
-  view.append(btn('Volver a charlas',back,true,true));
+function capCharlaDate(r){
+  const s=r.fecha;
+  let fecha=date(s);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s||'')){
+    try{fecha=new Intl.DateTimeFormat('es-PA',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(s+'T12:00:00Z'));fecha=fecha.charAt(0).toUpperCase()+fecha.slice(1);}catch{}
+  }
+  let hora=String(r.hora||'').trim();
+  const m=hora.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if(m&&Number(m[1])<24&&Number(m[2])<60){const h=Number(m[1]);hora=(h%12||12)+':'+m[2]+(h<12?' a. m.':' p. m.');}
+  return fecha+(hora?' · '+hora:'');
+}
+function capCharlaDuracion(r){
+  if(!capCharlaTieneDesarrollo(r))return '';
+  const m=r.desarrollo.match(/\bDuración\s*:\s*(?:\*\*)?\s*(\d{1,3})\s*minutos?/i);
+  return m&&Number(m[1])>0?Number(m[1])+' min':'';
+}
+function capCharlaMeta(r){
+  const meta=el('div','cap-charla-meta');meta.append(el('span','',capCharlaDate(r)),el('span','cap-pill',r.estado||'Sin estado'));
+  const d=capCharlaDuracion(r);if(d)meta.append(el('span','cap-charla-time',d));return meta;
+}
+function capCharlaThumb(value){
+  // Recibe únicamente el enlace de material habilitado por el puente público.
+  try{
+    const u=new URL(value);
+    if(u.protocol!=='https:'||u.hostname!=='drive.google.com')return '';
+    const m=u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]{15,150})(?:\/|$)/);
+    const id=m?m[1]:u.pathname==='/open'?u.searchParams.get('id'):'';
+    if(!/^[A-Za-z0-9_-]{15,150}$/.test(id||''))return '';
+    const t=new URL('https://drive.google.com/thumbnail');t.searchParams.set('id',id);t.searchParams.set('sz','w900');
+    const key=u.searchParams.get('resourcekey');if(key&&/^[A-Za-z0-9_-]{1,150}$/.test(key))t.searchParams.set('resourcekey',key);
+    return t.href;
+  }catch{return '';}
+}
+function capCharlaPreview(r){
+  const link=secureLink(r.guia,'');const thumb=capCharlaThumb(r.guia);
+  if(!link||!thumb)return null;
+  link.className='cap-charla-preview';link.setAttribute('aria-label','Abrir flyer o material de '+(r.tema||'la charla'));
+  const image=el('img','');image.alt='Flyer de '+(r.tema||'la charla');image.loading='lazy';image.decoding='async';image.referrerPolicy='no-referrer';
+  const caption=el('span','cap-charla-preview-caption','Abrir material completo');
+  image.addEventListener('error',()=>{image.hidden=true;caption.textContent='Abrir material en Drive';},{once:true});
+  link.append(image,caption);image.src=thumb;return link;
+}
+function capCharlaAcciones(c,r){
+  const acciones=el('div','cap-charla-actions');
+  if(capCharlaTieneDesarrollo(r)){const b=btn('Impartir capacitación',()=>capVerDesarrollo(r));b.classList.add('cap-charla-teach');acciones.append(b);}
+  const a=secureLink(r.guia,capCharlaTieneDesarrollo(r)?'Ver flyer':'Ver material');
+  if(a){a.classList.add('cap-charla-open');acciones.append(a);}
+  if(acciones.children.length)c.append(acciones);
+  if(!a)c.append(el('p','cap-muted','Flyer o material no disponible para acceso general.'));
+  if(!capCharlaTieneDesarrollo(r))c.append(el('p','cap-muted','Desarrollo de la capacitación pendiente de publicación.'));
+  c.append(capCompartirCharla(r));
+}
+function capCharlaHero(r,label){
+  const hero=el('section','cap-charla-hero');
+  const top=el('div','cap-charla-hero-top');top.append(el('span','',label));hero.append(top);
+  const body=el('div','cap-charla-hero-body'),copy=el('div','cap-charla-hero-copy');copy.append(el('h2','',r.tema||'Tema sin registrar'),capCharlaMeta(r));capCharlaAcciones(copy,r);
+  body.append(copy);
+  const preview=capCharlaPreview(r);if(preview)body.append(preview);else body.classList.add('cap-charla-no-preview');
+  hero.append(body);return hero;
+}
+function capCharlaCalendario(r){
+  const box=el('div','cap-charla-calendar');
+  const match=String(r.fecha||'').match(/^(\d{4})-(\d{2})-(\d{2})$/),meses=['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
+  box.setAttribute('aria-hidden','true');
+  box.append(el('strong','',match?match[3]:'—'),el('small','',match?meses[Number(match[2])-1]||'':'FECHA'));
+  return box;
 }
 function charlaFila(c,r){
-  const row=el('div','cap-row');
-  row.append(el('h3','',r.tema||'Tema sin registrar'),el('p','cap-muted',date(r.fecha)+(r.hora?' · '+r.hora:'')),el('span','cap-pill',r.estado||'Sin estado'));
-  const acciones=el('div','cap-charla-actions');
-  const a=secureLink(r.guia,'Ver flyer / material');if(a)acciones.append(a);
-  if(capCharlaTieneDesarrollo(r))acciones.append(btn('Desarrollo de la capacitación',()=>capVerDesarrollo(r)));
-  if(acciones.children.length)row.append(acciones);
-  if(!a)row.append(el('p','cap-muted','Material no disponible para acceso general.'));
-  if(!capCharlaTieneDesarrollo(r))row.append(el('p','cap-muted','Desarrollo de la capacitación pendiente de publicación.'));
-  row.append(capCompartirCharla(r));c.append(row);
+  const row=el('article','cap-charla-list-item'),main=el('div','cap-charla-list-main');
+  main.append(el('h3','',r.tema||'Tema sin registrar'),capCharlaMeta(r));capCharlaAcciones(main,r);
+  row.append(capCharlaCalendario(r),main);c.append(row);
+}
+function capCharlaOrden(rows){return [...rows].sort((a,b)=>String(a.fecha||'').localeCompare(String(b.fecha||''))||String(a.hora||'').localeCompare(String(b.hora||'')));}
+function capCharlaAgenda(root,label,rows,empty){const c=el('section','cap-charla-agenda');c.append(el('h2','',label));if(!rows.length)c.append(el('p','cap-muted',empty));else rows.forEach(r=>charlaFila(c,r));root.append(c);}
+function capCharlaRender(root,semana,siguientes){
+  const actual=capCharlaOrden(semana),proximas=capCharlaOrden(siguientes);
+  const pendiente=actual.find(x=>String(x.estado||'').trim().toLowerCase()==='programada');
+  // Después de una charla realizada, destacar la siguiente programada sin borrar el historial de la semana.
+  const hero=pendiente||proximas[0]||actual[0]||null;
+  const actualHero=hero&&actual.includes(hero);
+  if(hero)root.append(capCharlaHero(hero,actualHero?'Charla de la semana':'Próxima charla'));
+  const otras=proximas.filter(x=>x!==hero),semanaRestante=actual.filter(x=>x!==hero);
+  capCharlaAgenda(root,'Próximas charlas',otras,hero&&!actualHero?'No hay otras charlas programadas.':'No hay próximas charlas registradas.');
+  if(semanaRestante.length||!actual.length&&!hero)capCharlaAgenda(root,'Esta semana',semanaRestante,'No hay charla registrada para esta semana.');
+}
+function capVerDesarrollo(r,back=charlas){
+  header('Impartir capacitación',back,'← Volver a charlas');
+  const c=card('');c.classList.add('cap-charla-reader');
+  c.append(capCharlaMeta(r),el('h2','',r.tema||'Charla de seguridad'));
+  if(capCharlaTieneDesarrollo(r)){
+    let texto=r.desarrollo;
+    const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+    const first=texto.match(/^\s*#{1,6}\s+([^\r\n]+)[\r\n]+/);
+    if(first&&norm(first[1])===norm(r.tema))texto=texto.slice(first[0].length);
+    capCharlaTexto(c,texto);
+  }else c.append(el('p','cap-muted','El desarrollo aún no está disponible.'));
+  const a=secureLink(r.guia,'Ver flyer / material');if(a){a.classList.add('cap-charla-reader-material');c.append(a);}
+  view.append(btn('Volver a charlas',back,true,true));
 }
 async function charlas(){const g=header('Charlas de Seguridad',menu);const st=el('p','cap-status','Consultando programación…');st.setAttribute('role','status');view.append(st);
-  try{const r=await window.SISO_capInicio();if(!active(g))return;if(!r.ok||!Array.isArray(r.semana)||!Array.isArray(r.siguientes))throw Error(r.mensaje||'Consulta no disponible.');
+  try{
+    const r=await window.SISO_capInicio();if(!active(g))return;
+    if(!r.ok||!Array.isArray(r.semana)||!Array.isArray(r.siguientes))throw Error(r.mensaje||'Consulta no disponible.');
     st.textContent='Programación del Sistema Integrado SISO';
-    let c=card('Charla de la semana');c.classList.add('cap-charla-week');if(!r.semana.length)c.append(el('p','cap-muted','No hay charla registrada para esta semana.'));else r.semana.forEach(x=>charlaFila(c,x));
-    c=card('Próximas charlas');if(!r.siguientes.length)c.append(el('p','cap-muted','No hay próximas charlas registradas.'));else r.siguientes.forEach(x=>charlaFila(c,x));
+    const agenda=el('div','cap-charlas-public');capCharlaRender(agenda,r.semana,r.siguientes);view.append(agenda);
     view.append(btn('Actualizar',charlas,true,true));
   }catch(e){if(active(g)){st.textContent='No se pudo consultar el programa.';view.append(btn('Reintentar',charlas,true,true));}}
 }
