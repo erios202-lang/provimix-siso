@@ -5783,11 +5783,23 @@ function capArchivosListos(box,files,titulo,{preview=false,label='Compartir arch
   const soportado=capPuedeCompartir(files),texto=typeof shareText==='string'?shareText.trim():'';
   const datos={files};let incluyeMensaje=false;if(texto&&soportado){try{incluyeMensaje=navigator.canShare({files,text:texto});}catch(e){}if(incluyeMensaje)datos.text=texto;}
   if(soportado){
-    const compartir=btn(label,async()=>{if(compartir.disabled)return;compartir.disabled=true;st.textContent='';try{await navigator.share(datos);}catch(e){if(e.name!=='AbortError')st.textContent='No se pudo abrir el menú de compartir. Usa la opción Descargar y envía el archivo desde tu teléfono.';}finally{compartir.disabled=false;}},false,true);box.append(compartir);
+    const compartir=btn(label,async()=>{
+      if(compartir.disabled)return;compartir.disabled=true;st.textContent='';
+      let copia=Promise.resolve(false),errorCompartir=false;
+      // Iniciar ambas acciones en el gesto original: iOS exige activación del usuario.
+      if(texto&&navigator.clipboard?.writeText){try{copia=Promise.resolve(navigator.clipboard.writeText(texto)).then(()=>true,()=>false);}catch(e){}}
+      try{await navigator.share(datos);}catch(e){if(e.name!=='AbortError')errorCompartir=true;}
+      finally{
+        const copiado=await copia;compartir.disabled=false;
+        const aviso=errorCompartir?'No se pudo abrir el menú de compartir. Usa Descargar y envía el archivo desde tu teléfono.':'';
+        const avisoCopia=texto?(copiado?'Mensaje copiado. En WhatsApp, mantén presionado el campo de comentario y pulsa Pegar si no aparece el mensaje.':'No se pudo copiar automáticamente el mensaje. Usa Copiar mensaje preventivo.'):'';
+        st.textContent=[aviso,avisoCopia].filter(Boolean).join(' ');
+      }
+    },false,true);box.append(compartir);
   }else st.textContent='Este dispositivo no permite compartir archivos directamente desde la app. Descarga el material y adjúntalo en WhatsApp.';
   if(texto){
     const copiar=btn('Copiar mensaje preventivo',async()=>{try{if(!navigator.clipboard?.writeText)throw Error('Portapapeles no disponible');await navigator.clipboard.writeText(texto);st.textContent='Mensaje copiado. Puedes pegarlo como descripción del archivo.';}catch(e){let campo=box.querySelector('.cap-share-copy');if(!campo){campo=el('textarea','cap-share-copy');campo.readOnly=true;campo.rows=4;campo.value=texto;campo.setAttribute('aria-label','Mensaje preventivo para copiar');box.append(campo);}campo.focus();campo.select();st.textContent='Selecciona y copia el mensaje para acompañar el archivo.';}},true,true);
-    box.append(copiar,el('p','cap-muted',incluyeMensaje?'El mensaje se incluye al compartir. Si la aplicación receptora no lo conserva, usa Copiar mensaje preventivo.':'Copia el mensaje preventivo y pégalo al compartir el archivo.'));
+    box.append(copiar,el('p','cap-muted',soportado?'Al compartir, la app intenta copiar el mensaje automáticamente. En WhatsApp, mantén presionado el campo de comentario y pulsa Pegar si no aparece el texto.':'Copia el mensaje preventivo y pégalo al compartir el archivo.'));
   }
   const links=el('div','cap-share-downloads');
   const urls=files.map((file,i)=>{const url=URL.createObjectURL(file);tipMediaURLs.push(url);const a=el('a','cap-link cap-share-download',files.length>1?'Descargar imagen '+(i+1):file.type.startsWith('image/')?'Descargar imagen':file.type==='application/pdf'?'Descargar PDF':'Descargar video');a.href=url;a.download=file.name;links.append(a);return url;});
