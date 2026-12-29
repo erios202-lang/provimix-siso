@@ -541,6 +541,21 @@ body{overflow:visible}
   #sisoHeaderFijo .reference-hero{max-height:24vh;max-height:24svh}
 }
 </style>
+<style>
+/* Gráficas del Dashboard SISO: lectura, sin cambiar el flujo de gestión. */
+.siso-dash .dash-chart-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.siso-dash .dash-chart{border:1px solid #e5dfeb;border-radius:14px;background:#faf9fc;padding:14px;margin:12px 0;min-width:0}
+.siso-dash .dash-chart h3{font-size:1rem;margin:0 0 13px;color:#412c62}
+.siso-dash .dash-chart-row{margin:0 0 11px}
+.siso-dash .dash-chart-label{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:.85rem;color:#37303e}
+.siso-dash .dash-chart-label strong{font-variant-numeric:tabular-nums;text-align:right}
+.siso-dash .dash-chart-track{height:9px;background:#e6dfed;border-radius:5px;margin-top:5px;overflow:hidden}
+.siso-dash .dash-chart-fill{height:100%;border-radius:5px;background:#542b86}
+.siso-dash .dash-chart-red{background:#bd3b45}
+.siso-dash .dash-chart-green{background:#268657}
+.siso-dash .dash-chart-muted{background:#8c74b3}
+@media(max-width:650px){.siso-dash .dash-chart-columns{grid-template-columns:minmax(0,1fr);gap:0}.siso-dash .dash-chart{padding:12px}}
+</style>
 </head>
 
 <body>
@@ -5289,6 +5304,28 @@ return;
   function tile(grid,label,value){const n=el('div','dash-tile');n.append(el('strong','',value),el('span','',label));grid.append(n);}
   function panel(parent,title){const p=el('section','dash-panel');p.append(el('h2','',title));parent.append(p);return p;}
   function grid(p,items){const g=el('div','dash-grid');for(const [l,v] of items)tile(g,l,v);p.append(g);}
+  // Gráficas construidas solamente con los datos del Dashboard autenticado.
+  const chartNumber=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null;
+  function dashBars(parent,title,rows,{formatValue=nf,scale=null,note=''}={}){
+    const section=el('section','dash-chart');section.append(el('h3','',title));
+    const valid=rows.map(r=>chartNumber(r.value));const observed=valid.filter(v=>v!==null);
+    if(!observed.length){section.append(el('p','dash-note','Sin datos disponibles para esta gráfica.'));parent.append(section);return;}
+    const max=scale!==null?scale:Math.max(1,...observed);
+    for(let i=0;i<rows.length;i++){
+      const r=rows[i],v=valid[i],row=el('div','dash-chart-row'),head=el('div','dash-chart-label');
+      head.append(el('span','',r.label),el('strong','',v===null?'—':format(v,formatValue)));row.append(head);
+      const track=el('div','dash-chart-track');track.setAttribute('aria-hidden','true');
+      if(v!==null){const fill=el('div','dash-chart-fill');fill.style.width=Math.min(100,Math.max(0,v/max*100))+'%';if(r.tone==='green'||r.tone==='red'||r.tone==='muted')fill.classList.add('dash-chart-'+r.tone);track.append(fill);}
+      row.append(track);section.append(row);
+    }
+    if(note)section.append(el('p','dash-note',note));parent.append(section);
+  }
+  function dashMonthly(parent,months){
+    const list=el('div','dash-chart-columns');parent.append(list);
+    const rows=key=>months.map(m=>({label:m.nombre,value:m[key]}));
+    dashBars(list,'Índice de frecuencia (IF)',rows('if'),{formatValue:dec});
+    dashBars(list,'Índice de severidad (IS)',rows('is'),{formatValue:dec});
+  }
   function clearSession(){
     const previous=token;
     generation++;token=null;vence=0;data=null;detailPending=false;authPending=false;
@@ -5324,6 +5361,7 @@ return;
     grid(p,[['IF acumulado',format(data.anual.if,dec)],['IS acumulado',format(data.anual.is,dec)],['Accidentes de trabajo',format(data.anual.accidentes)],['Días perdidos',format(data.anual.perdidos)],['Charlas realizadas',format(data.anual.charlasRealizadas)],['Cumplimiento de charlas',format(data.anual.cumplimiento,pct)]]);
     p.append(el('p','dash-note','Último mes con IF e IS completos: '+(data.ultimoMesConDatos||'sin datos')+'. Charlas programadas: '+format(data.anual.charlasProgramadas)+'.'));
     p=panel(body,'Días sin incidentes por planta');
+    dashBars(p,'Días sin incidentes por planta – '+data.anio,data.plantas.map(planta=>({label:planta.nombre,value:planta.dias})));
     if(!data.plantas.length)p.append(el('div','dash-empty','No hay plantas registradas.'));
     for(const planta of data.plantas){
       const row=el('div','dash-plant'),name=el('div'),days=el('div','dash-days',format(planta.dias));
@@ -5331,7 +5369,11 @@ return;
     }
     p=panel(body,'Acciones correctivas');
     grid(p,[['Eventos',format(data.acciones.eventos)],['Acciones abiertas',format(data.acciones.abiertas)],['Acciones vencidas',format(data.acciones.vencidas)],['Acciones cerradas',format(data.acciones.cerradas)],['% acciones cerradas',format(data.acciones.cierre,pct)],['% acciones eficaces',format(data.acciones.eficacia,pct)]]);
+    const charts=el('div','dash-chart-columns');p.append(charts);
+    dashBars(charts,'Estado de acciones correctivas',[{label:'Abiertas',value:data.acciones.abiertas},{label:'Vencidas',value:data.acciones.vencidas,tone:'red'},{label:'Cerradas',value:data.acciones.cerradas,tone:'green'}],{note:'Las acciones vencidas pueden formar parte de las abiertas; las barras no representan partes excluyentes de un total.'});
+    dashBars(charts,'Eficacia de acciones correctivas',[{label:'Acciones eficaces',value:data.acciones.eficacia,tone:'green'}],{formatValue:pct,scale:1,note:'Porcentaje según el indicador del Sistema Integrado.'});
     p=panel(body,'Evolución mensual');
+    dashMonthly(p,data.meses);
     const wrap=el('div','dash-table-wrap'),table=el('table'),head=el('thead'),hr=el('tr'),tb=el('tbody');
     ['Mes','Horas-hombre','IF','IS'].forEach(t=>hr.append(el('th','',t)));head.append(hr);
     for(const m of data.meses){
