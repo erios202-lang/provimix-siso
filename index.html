@@ -7044,5 +7044,52 @@ body.siso-responsive-home .home-siso{padding-bottom:24px!important}
   preload.src=src;
 })();
 </script>
+<style id="sisoAppUpdateStyles">
+.home-siso .siso-app-update{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0;padding:0;order:1}
+.home-siso .siso-app-update button{display:inline-flex;align-items:center;gap:6px;min-height:32px;width:auto;margin:0;padding:6px 10px;border-radius:8px;border:1px solid #ded2ec;background:#fff;color:#492b88;font-size:12px;font-weight:600;cursor:pointer}
+.home-siso .siso-app-update .siso-update-status{font-size:11px;color:#60566f;line-height:1.3}
+.home-siso .siso-app-update button:focus-visible{outline:2px solid #492b88;outline-offset:2px}
+</style>
+<script id="sisoAppUpdate">
+(function(){
+  'use strict';
+  const root=document.getElementById('sisoPrincipal');if(!root)return;
+  const loaded=Date.parse(document.lastModified);
+  let lastCheck=0,pending=false,available=false;
+  function getHome(){return !root.hidden?root.querySelector('.home-siso'):null;}
+  function refresh(){
+    if(!getHome())return;
+    const u=new URL('./',location.href);u.searchParams.set('actualizar',String(Date.now()));
+    location.replace(u.href);
+  }
+  function draw(){
+    const home=getHome();if(!home)return;
+    let bar=home.querySelector('.siso-app-update');
+    if(!bar){
+      bar=document.createElement('div');bar.className='siso-app-update';
+      const status=document.createElement('span');status.className='siso-update-status';status.setAttribute('role','status');
+      const button=document.createElement('button');button.type='button';button.textContent='Actualizar aplicación';button.addEventListener('click',refresh);
+      bar.append(status,button);const welcome=home.querySelector('.welcome');if(welcome)welcome.after(bar);else home.prepend(bar);
+    }
+    const status=bar.querySelector('.siso-update-status');
+    if(status){const txt=available?'Nueva versión disponible':'';if(status.textContent!==txt)status.textContent=txt;}
+  }
+  async function check(){
+    if(!getHome()||document.hidden||pending||Date.now()-lastCheck<60000)return;
+    lastCheck=Date.now();pending=true;
+    try{
+      const u=new URL('./',location.href);u.searchParams.set('_siso_ver',String(lastCheck));
+      const r=await fetch(u.href,{method:'HEAD',cache:'no-store',credentials:'same-origin'});
+      const modified=Date.parse(r.headers.get('Last-Modified')||'');
+      if(r.ok&&Number.isFinite(loaded)&&Number.isFinite(modified)&&modified>loaded+1000)available=true;
+    }catch(e){}finally{pending=false;draw();}
+  }
+  function sync(){if(!getHome())return;draw();check();}
+  new MutationObserver(sync).observe(root,{childList:true,attributes:true,attributeFilter:['hidden']});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();});
+  window.addEventListener('pageshow',sync);
+  sync();
+})();
+</script>
 </body>
 </html>
